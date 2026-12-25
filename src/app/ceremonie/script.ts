@@ -6,9 +6,10 @@ export const SCRIPT = {
   /** Played one after the other right after the start. */
   opening: ["/audio/intro-debut.mp3", "/audio/intro-fin.mp3"],
   /** Played after the parade of voters, just before the first award. */
-  beforeAwards: ["/audio/commence-vote.mp3"],
+  beforeAwards: [] as string[],
   /** Played after the last award, before the final screen. */
-  closing: ["/audio/fin-vote.mp3"],
+  closing: [] as string[],
+  // "commence-vote" and "fin-vote" are said on the voting site (src/components/SitePresenter.tsx).
   /** Length of the drumroll before each winner, in seconds. */
   drumrollSeconds: 3.2,
 };
