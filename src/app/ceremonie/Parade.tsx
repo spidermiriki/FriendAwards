@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ReactNode, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import confetti from "canvas-confetti";
 import Avatar from "@/components/Avatar";
@@ -155,35 +155,23 @@ function Dancer({
   const box = "relative h-[56vh] w-[42vh]";
 
   if (move === "twerk") {
-    // Split at the waist: the top leans forward, the bottom shakes fast.
+    // The photo on top, leaning and bobbing; cartoon jeans (seen from behind)
+    // underneath, shaking fast. Shown from the start so the walk-in is funny too.
     return (
-      <motion.div
-        className={box}
-        animate={dancing ? { y: "4%" } : { y: "0%" }}
-        transition={{ type: "spring", stiffness: 120, damping: 12 }}
-      >
-        <Layer clip="inset(0 0 44.5% 0)">
-          <motion.div
-            className="h-full w-full"
-            style={{ transformOrigin: "50% 55%" }}
-            animate={dancing ? { rotate: [-9, -6, -9] } : { rotate: 0 }}
-            transition={dancing ? { duration: 0.32, repeat: Infinity } : {}}
-          >
-            {figure}
-          </motion.div>
-        </Layer>
-        <Layer clip="inset(55% 0 0 0)">
-          <motion.div
-            className="h-full w-full"
-            style={{ transformOrigin: "50% 55%" }}
-            animate={dancing ? { rotate: [-7, 7, -7], y: ["0%", "1.5%", "0%"] } : { rotate: 0, y: "0%" }}
-            transition={dancing ? { duration: 0.16, repeat: Infinity } : {}}
-          >
-            {figure}
-          </motion.div>
-        </Layer>
+      <div className={`${box} flex flex-col items-center justify-end`}>
+        <motion.div
+          className="relative z-10 h-[38vh] w-[28.5vh]"
+          style={{ transformOrigin: "50% 100%" }}
+          animate={dancing ? { rotate: [-8, -4, -8], y: ["0%", "3%", "0%"] } : { rotate: 0, y: "0%" }}
+          transition={dancing ? { duration: 0.32, repeat: Infinity } : { duration: 0.3 }}
+        >
+          {figure}
+        </motion.div>
+        <div className="-mt-[2vh] h-[20vh] w-[25vh]">
+          <Pants shaking={dancing} />
+        </div>
         {dancing && <Peaches />}
-      </motion.div>
+      </div>
     );
   }
 
@@ -202,11 +190,82 @@ function Dancer({
   );
 }
 
-function Layer({ clip, children }: { clip: string; children: ReactNode }) {
+/**
+ * Cartoon jeans seen from behind: waistband with belt loops, two back pockets with
+ * orange stitching, a centre seam. Each half bounces on its own when shaking.
+ */
+function Pants({ shaking }: { shaking: boolean }) {
+  const half = (side: -1 | 1) => (
+    <motion.g
+      style={{ transformOrigin: `${100 + side * 40}px 40px`, transformBox: "view-box" }}
+      animate={shaking ? { y: [0, -7, 0], rotate: [0, side * 4, 0] } : { y: 0, rotate: 0 }}
+      transition={shaking ? { duration: 0.16, repeat: Infinity, delay: side > 0 ? 0.08 : 0 } : { duration: 0.2 }}
+    >
+      {/* Cheek and thigh in one shape. */}
+      <path
+        d={
+          side < 0
+            ? "M100 34 C70 30 26 36 20 78 C16 108 28 126 34 160 L96 160 L100 128 Z"
+            : "M100 34 C130 30 174 36 180 78 C184 108 172 126 166 160 L104 160 L100 128 Z"
+        }
+        fill="url(#denim)"
+        stroke="#1e2f55"
+        strokeWidth="2.5"
+      />
+      {/* Highlight on the curve. */}
+      <path
+        d={side < 0 ? "M44 58 C34 70 32 86 38 98" : "M156 58 C166 70 168 86 162 98"}
+        stroke="rgba(255,255,255,0.25)"
+        strokeWidth="5"
+        strokeLinecap="round"
+        fill="none"
+      />
+      {/* Back pocket with stitching. */}
+      <path
+        d={side < 0 ? "M48 52 L86 50 L84 86 L67 96 L50 86 Z" : "M152 52 L114 50 L116 86 L133 96 L150 86 Z"}
+        fill="#33528f"
+        stroke="#e8a13a"
+        strokeWidth="1.8"
+        strokeDasharray="4 3"
+      />
+      <path
+        d={side < 0 ? "M54 64 C62 70 72 70 80 63" : "M146 64 C138 70 128 70 120 63"}
+        stroke="#e8a13a"
+        strokeWidth="1.6"
+        strokeDasharray="4 3"
+        fill="none"
+      />
+    </motion.g>
+  );
+
   return (
-    <div className="absolute inset-0" style={{ clipPath: clip }}>
-      {children}
-    </div>
+    <motion.svg
+      viewBox="0 0 200 160"
+      className="h-full w-full overflow-visible drop-shadow-[0_6px_14px_rgba(0,0,0,0.6)]"
+      style={{ transformOrigin: "50% 20%" }}
+      animate={shaking ? { rotate: [-7, 7, -7] } : { rotate: 0 }}
+      transition={shaking ? { duration: 0.32, repeat: Infinity } : { duration: 0.2 }}
+      aria-hidden
+    >
+      <defs>
+        <linearGradient id="denim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#4a6fb5" />
+          <stop offset="1" stopColor="#2b4677" />
+        </linearGradient>
+      </defs>
+      {half(-1)}
+      {half(1)}
+      {/* Centre seam. */}
+      <path d="M100 36 L100 130" stroke="#e8a13a" strokeWidth="1.8" strokeDasharray="4 3" />
+      {/* Waistband and belt loops. */}
+      <rect x="22" y="20" width="156" height="18" rx="5" fill="#2b4677" stroke="#1e2f55" strokeWidth="2.5" />
+      <path d="M26 33 L174 33" stroke="#e8a13a" strokeWidth="1.5" strokeDasharray="4 3" />
+      {[40, 100, 160].map((x) => (
+        <rect key={x} x={x - 4} y="16" width="8" height="24" rx="2" fill="#3b5d9e" stroke="#1e2f55" strokeWidth="2" />
+      ))}
+      {/* A bit of boxer showing, for the look. */}
+      <path d="M40 20 C70 12 130 12 160 20 Z" fill="#e2464f" stroke="#a52a33" strokeWidth="2" />
+    </motion.svg>
   );
 }
 
