@@ -47,3 +47,9 @@ next-env.d.ts
 
 # raw recordings (the site uses the converted MP3s in public/audio)
 /public/*.mov
+
+# test photos dropped at the project root
+/*.jpg
+/*.jpeg
+/*.png
+/*.heic

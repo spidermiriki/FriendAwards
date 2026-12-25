@@ -22,6 +22,10 @@ Stack : Next.js · Supabase · Vercel.
 - Ouvrir ou fermer les votes, autoriser ou non le vote pour soi
 - Voir les résultats (caché par défaut, pour éviter les spoilers)
 
+### Photos de profil
+
+Une fois connecté, chacun peut ajouter sa photo (« 📷 Ajouter ma photo »). Le fond est retiré directement dans le navigateur par une IA ([@imgly/background-removal](https://github.com/imgly/background-removal-js), licence AGPL : ce dépôt est public, ce qui la respecte), puis la photo est cadrée tête et épaules. On peut garder le fond si le détourage ne plaît pas. Les photos sont stockées dans Supabase Storage (bucket `photos`).
+
 ### Codes PIN
 
 Les PIN de test sont `1111` (Rania), `2222` (Victor) et `3333` (Homero).
