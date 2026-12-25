@@ -41,3 +41,6 @@ yarn-error.log*
 next-env.d.ts
 
 !.env.example
+
+# original presenter photo (the site uses the lighter presenter.webp)
+/public/presenter.png
