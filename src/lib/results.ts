@@ -42,5 +42,5 @@ export async function getCeremonyData() {
     };
   });
 
-  return { voters, results };
+  return { participants, voters, results };
 }

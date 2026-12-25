@@ -19,6 +19,6 @@ export default async function CeremonyPage({ searchParams }: PageProps<"/ceremon
     );
   }
 
-  const [{ voters, results }, { etape }] = await Promise.all([getCeremonyData(), searchParams]);
-  return <Ceremony voters={voters} results={results} startAt={Number(etape) || 0} />;
+  const [{ participants, voters, results }, { etape }] = await Promise.all([getCeremonyData(), searchParams]);
+  return <Ceremony participants={participants} voters={voters} results={results} startAt={Number(etape) || 0} />;
 }

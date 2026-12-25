@@ -51,5 +51,5 @@ export default async function DemoPage({ searchParams }: PageProps<"/ceremonie/d
     getAwards().catch(() => FALLBACK_AWARDS),
   ]);
   const results = (awards.length ? awards : FALLBACK_AWARDS).map((a) => fakeResult(people, a));
-  return <Ceremony voters={people} results={results} startAt={Number(etape) || 0} />;
+  return <Ceremony participants={people} voters={people} results={results} startAt={Number(etape) || 0} />;
 }

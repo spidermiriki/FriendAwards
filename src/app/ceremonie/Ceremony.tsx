@@ -8,9 +8,10 @@ import Presenter, { type PresenterHandle } from "@/components/Presenter";
 import { setStageLights } from "@/components/StageLights";
 import type { Participant } from "@/lib/data";
 import type { AwardResult, Nominee } from "@/lib/results";
-import { crash, drumroll, fanfare, pauseSfx, punch, resumeSfx, whoosh } from "@/lib/sfx";
+import { crash, drumroll, fanfare, firework, pauseSfx, punch, resumeSfx, whoosh } from "@/lib/sfx";
 import Goat, { goatRanking, type GoatRanking } from "./Goat";
 import Interlude, { INTERLUDE_HITS } from "./Interlude";
+import Parade, { fireworkBurst, type ParadeStage } from "./Parade";
 import { SCRIPT, awardAudio, nameAudio } from "./script";
 
 type Step =
@@ -18,6 +19,7 @@ type Step =
   | { kind: "speech"; src: string }
   | { kind: "interlude" }
   | { kind: "voters" }
+  | { kind: "parade" }
   | { kind: "award"; result: AwardResult; index: number }
   | { kind: "reveal"; result: AwardResult; index: number }
   | { kind: "goat"; ranking: GoatRanking }
@@ -46,10 +48,13 @@ function burst(big = false) {
 }
 
 export default function Ceremony({
+  participants,
   voters,
   results,
   startAt = 0,
 }: {
+  /** Everyone, presented one by one after the voters' thanks. */
+  participants: Participant[];
   voters: Participant[];
   results: AwardResult[];
   /** Step to start from (?etape=N), to rehearse or resume after a refresh. */
@@ -64,6 +69,7 @@ export default function Ceremony({
         ...(i + 1 === SCRIPT.interludeAfter ? [{ kind: "interlude" as const }] : []),
       ]),
       { kind: "voters" },
+      ...(participants.length ? [{ kind: "parade" as const }] : []),
       ...SCRIPT.beforeAwards.map((src) => ({ kind: "speech" as const, src })),
       ...results.flatMap((result, index) => [
         { kind: "award" as const, result, index },
@@ -73,7 +79,7 @@ export default function Ceremony({
       ...SCRIPT.closing.map((src) => ({ kind: "speech" as const, src })),
       { kind: "finale" as const },
     ];
-  }, [results]);
+  }, [results, participants.length]);
 
   const [index, setIndex] = useState(() => Math.min(Math.max(0, startAt), steps.length - 1));
   // Index of the reveal step whose winner is shown (so a new step starts hidden).
@@ -94,6 +100,12 @@ export default function Ceremony({
   const [interlude, setInterlude] = useState({ at: -1, phase: 0 });
   // GOAT progress (rows of the ranking revealed, then the GOAT), same idea.
   const [goat, setGoat] = useState({ at: -1, phase: 0 });
+  // Candidates' presentation: who is on stage and what they are doing.
+  const [parade, setParade] = useState<{ at: number; who: number; stage: ParadeStage }>({
+    at: -1,
+    who: -1,
+    stage: "intro",
+  });
   // Bumped on every step change so a skipped step's async work stops early.
   const epoch = useRef(0);
   const step = steps[index];
@@ -179,7 +191,7 @@ export default function Ceremony({
     const alive = () => epoch.current === mine;
     presenter.current?.stop();
     ducked.current = false;
-    finale.current = step.kind === "finale" || step.kind === "interlude"; // music up
+    finale.current = step.kind === "finale" || step.kind === "interlude" || step.kind === "parade"; // music up
     const reveal = () => setRevealedAt(index);
 
     // Waits `ms` of unpaused time; false if the step was left meanwhile.
@@ -250,6 +262,39 @@ export default function Ceremony({
           await Promise.all([speak(SCRIPT.thanksVoters), wait((0.4 + voters.length * 0.35 + 1) * 1000)]);
           await next(2500);
           break;
+        case "parade": {
+          // Intro line, then each candidate: walks in, dances to their name with
+          // fireworks, walks out.
+          const show = (who: number, stage: ParadeStage) => setParade({ at: index, who, stage });
+          setStageLights(0.8);
+          if ((await audioExists(SCRIPT.paradeIntro)) && alive()) await speak(SCRIPT.paradeIntro);
+          if (!(await wait(800))) return;
+          for (let i = 0; i < participants.length; i++) {
+            show(i, "enter");
+            whoosh(0.9);
+            if (!(await wait(1500))) return;
+            show(i, "dance");
+            const fx = setInterval(() => {
+              if (!alive()) return clearInterval(fx);
+              if (pausedRef.current) return;
+              fireworkBurst();
+              firework();
+            }, 650);
+            const src = nameAudio(participants[i].name);
+            await Promise.all([
+              (async () => {
+                if ((await audioExists(src)) && alive()) await speak(src);
+              })(),
+              wait(3800),
+            ]);
+            clearInterval(fx);
+            if (!alive()) return;
+            show(i, "exit");
+            if (!(await wait(950))) return;
+          }
+          await next(400);
+          break;
+        }
         case "award": {
           setStageLights(1);
           const src = awardAudio(step.result.title);
@@ -333,7 +378,7 @@ export default function Ceremony({
         }
       }
     })();
-  }, [step, index, go, voters.length]);
+  }, [step, index, go, voters.length, participants]);
 
   // Remote control: Space pause / play, → skip, ← back, F fullscreen.
   useEffect(() => {
@@ -363,20 +408,42 @@ export default function Ceremony({
   );
 
   const presenterMode =
-    step.kind === "lobby" || step.kind === "interlude" ? "hidden" : step.kind === "speech" ? "big" : "small";
+    step.kind === "lobby" || step.kind === "interlude"
+      ? "hidden"
+      : step.kind === "speech"
+        ? "big"
+        : step.kind === "parade"
+          ? "host"
+          : "small";
 
   return (
     <div className="fixed inset-0 cursor-pointer select-none overflow-hidden" onClick={primary}>
-      {/* Presenter: centre stage when speaking, in the corner otherwise. */}
+      {/* Candidates' presentation: full screen, under the presenter (they walk out behind him). */}
+      {step.kind === "parade" && (
+        <div className="absolute inset-0 z-[5]">
+          <Parade
+            people={participants}
+            who={parade.at === index ? parade.who : -1}
+            stage={parade.at === index ? parade.stage : "intro"}
+            specialMoves={SCRIPT.specialMoves}
+            analyser={musicAnalyser}
+          />
+        </div>
+      )}
+
+      {/* Presenter: centre stage when speaking, in the corner otherwise, on the
+          left of the stage while presenting the candidates. */}
       <motion.div
         className="pointer-events-none absolute bottom-0 z-10"
         initial={false}
         animate={
           presenterMode === "big"
             ? { left: "50%", x: "-50%", height: "92vh", opacity: 1 }
-            : presenterMode === "small"
-              ? { left: "1vw", x: "0%", height: "46vh", opacity: 1 }
-              : { left: "50%", x: "-50%", height: "92vh", opacity: 0 }
+            : presenterMode === "host"
+              ? { left: "8vw", x: "0%", height: "72vh", opacity: 1 }
+              : presenterMode === "small"
+                ? { left: "1vw", x: "0%", height: "46vh", opacity: 1 }
+                : { left: "50%", x: "-50%", height: "92vh", opacity: 0 }
         }
         transition={{ type: "spring", stiffness: 70, damping: 18 }}
       >

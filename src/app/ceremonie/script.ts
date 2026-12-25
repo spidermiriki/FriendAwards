@@ -7,7 +7,11 @@ export const SCRIPT = {
   opening: ["/audio/intro-debut.mp3", "/audio/intro-fin.mp3"],
   /** The dancing "FriendAwards 2026 -> 2027" interlude comes after this many opening recordings (0: none). */
   interludeAfter: 1,
-  /** Played after the parade of voters, just before the first award. */
+  /** Said before the candidates are presented one by one (after the voters' thanks). */
+  paradeIntro: "/audio/presentations.mp3",
+  /** Dance moves other than the usual ones, by first name. */
+  specialMoves: { Diego: "twerk" } as Record<string, "twerk">,
+  /** Played after the presentation of the candidates, just before the first award. */
   beforeAwards: [] as string[],
   /** Played after the last award, before the final screen ("bonne année" + end of the show). */
   closing: ["/audio/fin-ceremonie.mp3"],
