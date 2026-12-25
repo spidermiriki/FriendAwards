@@ -57,7 +57,7 @@ export default function LoginPicker({ participants }: { participants: Participan
       <AnimatePresence>
         {selected && (
           <motion.div
-            className="fixed inset-0 z-50 grid place-items-center bg-black/70 px-4"
+            className="fixed inset-0 z-50 grid place-items-center bg-black/85 px-4 backdrop-blur-md"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

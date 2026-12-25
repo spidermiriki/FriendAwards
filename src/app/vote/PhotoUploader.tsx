@@ -93,7 +93,7 @@ export default function PhotoUploader({ name, photoUrl }: { name: string; photoU
       <AnimatePresence>
         {open && (
           <motion.div
-            className="fixed inset-0 z-50 grid place-items-center bg-black/75 px-4"
+            className="fixed inset-0 z-50 grid place-items-center bg-black/85 px-4 backdrop-blur-md"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
