@@ -9,8 +9,8 @@ export const SCRIPT = {
   interludeAfter: 1,
   /** Played after the parade of voters, just before the first award. */
   beforeAwards: [] as string[],
-  /** Played after the last award, before the final screen. */
-  closing: [] as string[],
+  /** Played after the last award, before the final screen ("bonne année" + end of the show). */
+  closing: ["/audio/fin-ceremonie.mp3"],
   // "commence-vote" and "fin-vote" are said on the voting site (src/components/SitePresenter.tsx).
   /** Said while the voters appear on screen ("merci à ceux qui ont voté"). */
   thanksVoters: "/audio/remercier-vote.mp3",
@@ -24,17 +24,42 @@ export const SCRIPT = {
   musicVolume: { normal: 0.35, underVoice: 0.08, finale: 0.55 },
 };
 
-/**
- * Optional recordings, played only if the file exists:
- *  - public/audio/awards/<position>.mp3   when an award's title appears (position as in the admin, 1, 2, …)
- *  - public/audio/noms/<prénom>.mp3       the winner's name, said right after the drumroll with the
- *                                         victory sound (lower case, no accents: "homero.mp3")
- */
-export const awardAudio = (position: number) => `/audio/awards/${position}.mp3`;
-
-export const nameAudio = (name: string) =>
-  `/audio/noms/${name
+/** Lower case, no accents, words joined by "-": "Le maître d'hôtel" -> "le-maitre-d-hotel". */
+const slug = (text: string) =>
+  text
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")}.mp3`;
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+/**
+ * Recording said when an award's title appears, by award title (as typed in the
+ * admin; case and accents do not matter). Files in public/audio/awards/.
+ * Linked by title, not position, so reordering the awards keeps the right voice.
+ */
+const AWARD_AUDIO: Record<string, string> = {
+  "Le plus gros alcoolo": "alcoolo",
+  "Le plus gros baiseur": "baiseur",
+  "La tana": "tana",
+  "Le plus beau mexicain": "mexicain",
+  "Le maître d'hôtel": "maitre-d-hotel",
+  "Le pire joueur de LoL": "lol",
+  "Le plus drôle": "plus-drole",
+  "Le plus gros fdp (de droite)": "fdp",
+  "Le plus gros lâcheur": "lacheur",
+  "Le plus gros miskine": "miskine",
+  "Le mec toujours en retard": "retard",
+};
+const AWARD_AUDIO_BY_SLUG = new Map(Object.entries(AWARD_AUDIO).map(([title, file]) => [slug(title), file]));
+
+export const awardAudio = (title: string) => {
+  const file = AWARD_AUDIO_BY_SLUG.get(slug(title));
+  return file ? `/audio/awards/${file}.mp3` : null;
+};
+
+/**
+ * The winner's name, said right after the drumroll with the victory sound, played
+ * only if the file exists: public/audio/noms/<prénom>.mp3 (lower case, no accents: "homero.mp3").
+ */
+export const nameAudio = (name: string) => `/audio/noms/${slug(name)}.mp3`;

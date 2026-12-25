@@ -244,11 +244,11 @@ export default function Ceremony({
           break;
         case "award": {
           setStageLights(1);
-          const src = awardAudio(step.result.position);
+          const src = awardAudio(step.result.title);
           const nominees = Math.min(5, step.result.nominees.length);
           await Promise.all([
             (async () => {
-              if ((await audioExists(src)) && alive()) await speak(src);
+              if (src && (await audioExists(src)) && alive()) await speak(src);
             })(),
             wait((1.9 + nominees * 0.6 + 0.8) * 1000), // nominees animation
           ]);
