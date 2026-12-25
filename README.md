@@ -11,7 +11,16 @@ Stack : Next.js · Supabase · Vercel.
 3. Copie `.env.example` en `.env.local` et remplis :
    - `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` (Project Settings > API)
    - `SESSION_SECRET` : une longue chaîne aléatoire
+   - `ADMIN_PASSWORD` : le mot de passe de la régie (`/admin`)
 4. `npm install && npm run dev` puis http://localhost:3000
+
+### Régie (`/admin`)
+
+- Voir en direct qui a voté (rafraîchi toutes les 10 s)
+- Réinitialiser le vote de quelqu'un (s'il a été volé), générer un nouveau PIN
+- Ajouter ou supprimer des participants et des awards, changer l'ordre de la cérémonie
+- Ouvrir ou fermer les votes, autoriser ou non le vote pour soi
+- Voir les résultats (caché par défaut, pour éviter les spoilers)
 
 ### Codes PIN
 
