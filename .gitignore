@@ -53,3 +53,6 @@ next-env.d.ts
 /*.jpeg
 /*.png
 /*.heic
+
+# Local list of voters' PINs: never commit (public repo)
+/PINS.md
