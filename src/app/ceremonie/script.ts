@@ -10,6 +10,10 @@ export const SCRIPT = {
   /** Played after the last award, before the final screen. */
   closing: [] as string[],
   // "commence-vote" and "fin-vote" are said on the voting site (src/components/SitePresenter.tsx).
+  /** Said while the voters appear on screen ("merci à ceux qui ont voté"). */
+  thanksVoters: "/audio/remercier-vote.mp3",
+  /** Said before each drumroll: "et celui qui remporte cet award est nul autre que…". */
+  revealLine: "/audio/gagnant.mp3",
   /** Length of the drumroll before each winner, in seconds. */
   drumrollSeconds: 3.2,
 };
@@ -17,7 +21,8 @@ export const SCRIPT = {
 /**
  * Optional recordings, played only if the file exists:
  *  - public/audio/awards/<position>.mp3   when an award's title appears (position as in the admin, 1, 2, …)
- *  - public/audio/noms/<prénom>.mp3       right after that person wins (lower case, no accents: "homero.mp3")
+ *  - public/audio/noms/<prénom>.mp3       the winner's name, said right after the drumroll with the
+ *                                         victory sound (lower case, no accents: "homero.mp3")
  */
 export const awardAudio = (position: number) => `/audio/awards/${position}.mp3`;
 

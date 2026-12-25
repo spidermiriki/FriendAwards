@@ -43,9 +43,9 @@ Depuis la régie : **Lancer la cérémonie 🎬** (ou `/ceremonie`). À projeter
 
 Sur le site de vote, le présentateur est toujours à l'écran (colonne à gauche sur ordinateur, bandeau en haut sur mobile) : il dit `commence-vote` quand un votant arrive sur son bulletin et `fin-vote` quand il envoie ses votes.
 
-Déroulé : intro → les votants défilent → pour chaque award, les nommés puis le roulement de tambour et le gagnant → final « Bonne année 2027 ».
+Déroulé : intro → les votants défilent (`remercier-vote`) → pour chaque award : les nommés, puis `gagnant` (« et celui qui remporte cet award est nul autre que… »), roulement de tambour, et le nom du gagnant avec une fanfare et des applaudissements → final « Bonne année 2027 ».
 L'ordre des sons se change dans [src/app/ceremonie/script.ts](src/app/ceremonie/script.ts).
 
 Enregistrements facultatifs, joués automatiquement s'ils existent :
 - `public/audio/awards/1.mp3`, `2.mp3`… quand le titre de l'award apparaît (numéro = ordre dans la régie)
-- `public/audio/noms/homero.mp3`… juste après la victoire de la personne (minuscules, sans accents)
+- `public/audio/noms/homero.mp3`… le prénom du gagnant, dit juste après le tambour en même temps que la fanfare (minuscules, sans accents)

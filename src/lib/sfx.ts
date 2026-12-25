@@ -74,3 +74,62 @@ export function crash() {
   kick.start(at);
   kick.stop(at + 0.6);
 }
+
+/**
+ * Victory sting: a short brass-like fanfare (ta-ta-taaa) over a burst of applause.
+ * Kept fairly quiet so the winner's name stays audible on top of it.
+ */
+export function fanfare() {
+  const { ctx, noise } = audio();
+  const t0 = ctx.currentTime + 0.02;
+  const master = ctx.createGain();
+  master.gain.value = 0.28;
+  master.connect(ctx.destination);
+
+  // Brass: detuned sawtooth pairs through a lowpass that opens on each note.
+  const note = (freq: number, at: number, dur: number) => {
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.Q.value = 2;
+    filter.frequency.setValueAtTime(600, at);
+    filter.frequency.linearRampToValueAtTime(3200, at + 0.06);
+    filter.frequency.exponentialRampToValueAtTime(1400, at + dur);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, at);
+    env.gain.linearRampToValueAtTime(0.5, at + 0.03);
+    env.gain.setValueAtTime(0.42, at + dur - 0.08);
+    env.gain.exponentialRampToValueAtTime(0.001, at + dur + 0.25);
+    filter.connect(env).connect(master);
+    for (const detune of [-7, 7]) {
+      const osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.value = freq;
+      osc.detune.value = detune;
+      osc.connect(filter);
+      osc.start(at);
+      osc.stop(at + dur + 0.3);
+    }
+  };
+  // G4 G4 G4 then a held C major chord.
+  note(392, t0, 0.14);
+  note(392, t0 + 0.17, 0.14);
+  note(392, t0 + 0.34, 0.14);
+  for (const f of [523.25, 659.25, 783.99]) note(f, t0 + 0.52, 1.4);
+
+  // Applause: dense noise bursts swelling then fading over ~4 s.
+  const clap = ctx.createBufferSource();
+  clap.buffer = noise;
+  clap.loop = true;
+  const band = ctx.createBiquadFilter();
+  band.type = "bandpass";
+  band.frequency.value = 2500;
+  band.Q.value = 0.6;
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0, t0);
+  env.gain.linearRampToValueAtTime(0.5, t0 + 0.6);
+  env.gain.setValueAtTime(0.5, t0 + 2);
+  env.gain.exponentialRampToValueAtTime(0.001, t0 + 4.5);
+  clap.connect(band).connect(env).connect(master);
+  clap.start(t0);
+  clap.stop(t0 + 4.6);
+}

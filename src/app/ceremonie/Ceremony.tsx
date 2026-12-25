@@ -8,7 +8,7 @@ import Presenter, { type PresenterHandle } from "@/components/Presenter";
 import { setStageLights } from "@/components/StageLights";
 import type { Participant } from "@/lib/data";
 import type { AwardResult, Nominee } from "@/lib/results";
-import { crash, drumroll } from "@/lib/sfx";
+import { crash, drumroll, fanfare } from "@/lib/sfx";
 import { SCRIPT, awardAudio, nameAudio } from "./script";
 
 type Step =
@@ -106,6 +106,7 @@ export default function Ceremony({
           break;
         case "voters":
           setStageLights(1.1);
+          await speak(SCRIPT.thanksVoters); // stays on screen afterwards: Space to go on
           break;
         case "award": {
           setStageLights(1);
@@ -118,10 +119,16 @@ export default function Ceremony({
             reveal();
             break;
           }
+          // "Et celui qui remporte cet award est nul autre que…", drumroll,
+          // then the name with the victory sound.
+          setStageLights(0.6);
+          await speak(SCRIPT.revealLine);
+          if (!alive()) return;
           setStageLights(0.3);
           await drumroll(SCRIPT.drumrollSeconds);
           if (!alive()) return;
           crash();
+          fanfare();
           burst();
           setStageLights(1.7);
           reveal();
