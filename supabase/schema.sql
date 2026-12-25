@@ -92,3 +92,9 @@ revoke execute on function set_pin(text, text) from public, anon, authenticated;
 revoke execute on function login_attempt(uuid, text) from public, anon, authenticated;
 grant execute on function set_pin(text, text) to service_role;
 grant execute on function login_attempt(uuid, text) to service_role;
+
+-- Profile photos (public bucket: the URLs are shown on the site).
+-- Uploads go through the server with the service role key only.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('photos', 'photos', true, 1048576, array['image/webp', 'image/png', 'image/jpeg'])
+on conflict (id) do nothing;

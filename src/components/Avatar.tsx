@@ -25,15 +25,14 @@ export default function Avatar({
   size?: number;
 }) {
   if (photoUrl) {
+    // Cut-out photos have a transparent background: the colour gradient shows behind.
     return (
-      <img
-        src={photoUrl}
-        alt=""
-        width={size}
-        height={size}
-        className="rounded-full object-cover ring-2 ring-gold/40"
+      <span
+        className={`block overflow-hidden rounded-full bg-gradient-to-br ${gradientFor(name)} ring-2 ring-gold/40`}
         style={{ width: size, height: size }}
-      />
+      >
+        <img src={photoUrl} alt="" width={size} height={size} className="h-full w-full object-cover object-top" />
+      </span>
     );
   }
   return (
