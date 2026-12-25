@@ -5,6 +5,7 @@
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
+let paused = false;
 
 function audio() {
   if (!ctx) {
@@ -13,8 +14,19 @@ function audio() {
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
-  void ctx.resume();
+  if (!paused) void ctx.resume();
   return { ctx, noise: noise! };
+}
+
+/** Freezes every sound in progress (drumroll, fanfareâ€¦) and their timing. */
+export function pauseSfx() {
+  paused = true;
+  void ctx?.suspend();
+}
+
+export function resumeSfx() {
+  paused = false;
+  void ctx?.resume();
 }
 
 /** Snare roll that speeds up and swells for `seconds`. */
@@ -44,7 +56,12 @@ export function drumroll(seconds = 3.2): Promise<void> {
     hit.start(at, Math.random() * 1.5, 0.08);
     t += 0.07 - 0.035 * progress; // the roll gets faster
   }
-  return new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+  // Follows the audio clock, so a pause also holds the end of the roll.
+  const end = start + seconds;
+  return new Promise((resolve) => {
+    const check = () => (ctx.currentTime >= end ? resolve() : setTimeout(check, 50));
+    check();
+  });
 }
 
 /** Cymbal crash with a bass hit, for the winner reveal. */

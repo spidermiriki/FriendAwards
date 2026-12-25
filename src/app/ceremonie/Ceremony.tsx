@@ -8,7 +8,7 @@ import Presenter, { type PresenterHandle } from "@/components/Presenter";
 import { setStageLights } from "@/components/StageLights";
 import type { Participant } from "@/lib/data";
 import type { AwardResult, Nominee } from "@/lib/results";
-import { crash, drumroll, fanfare } from "@/lib/sfx";
+import { crash, drumroll, fanfare, pauseSfx, resumeSfx } from "@/lib/sfx";
 import { SCRIPT, awardAudio, nameAudio } from "./script";
 
 type Step =
@@ -67,6 +67,10 @@ export default function Ceremony({
   const [index, setIndex] = useState(() => Math.min(Math.max(0, startAt), steps.length - 1));
   // Index of the reveal step whose winner is shown (so a new step starts hidden).
   const [revealedAt, setRevealedAt] = useState(-1);
+  // Resuming mid-show (?etape=N): start paused, the first Space gives the
+  // gesture browsers need before playing sound.
+  const [paused, setPaused] = useState(index > 0);
+  const pausedRef = useRef(index > 0);
   const presenter = useRef<PresenterHandle>(null);
   // Bumped on every step change so a skipped step's async work stops early.
   const epoch = useRef(0);
@@ -79,54 +83,109 @@ export default function Ceremony({
     [steps.length],
   );
 
-  // Run each step: speech, optional recordings, drumroll and reveal.
+  const togglePause = useCallback(() => {
+    const next = !pausedRef.current;
+    pausedRef.current = next;
+    setPaused(next);
+    if (next) {
+      presenter.current?.pause();
+      pauseSfx();
+    } else {
+      presenter.current?.unlock(); // no-op while a speech is paused
+      presenter.current?.resume();
+      resumeSfx();
+    }
+  }, []);
+
+  // Space / click: lifts the curtain from the lobby (the gesture browsers need
+  // before playing sound), then pauses and resumes.
+  const primary = useCallback(() => {
+    if (steps[index].kind === "lobby" && !pausedRef.current) {
+      presenter.current?.unlock();
+      go(1);
+    } else togglePause();
+  }, [steps, index, go, togglePause]);
+
+  // Run each step, then move on by itself: speech, drumroll, reveal, next award…
   useEffect(() => {
     const mine = ++epoch.current;
     const alive = () => epoch.current === mine;
     presenter.current?.stop();
     const reveal = () => setRevealedAt(index);
 
+    // Waits `ms` of unpaused time; false if the step was left meanwhile.
+    const wait = (ms: number) =>
+      new Promise<boolean>((resolve) => {
+        let left = ms;
+        let last = performance.now();
+        const tick = () => {
+          const now = performance.now();
+          if (!pausedRef.current) left -= now - last;
+          last = now;
+          if (!alive()) resolve(false);
+          else if (left <= 0) resolve(true);
+          else setTimeout(tick, 100);
+        };
+        tick();
+      });
+    // Holds while paused (so a new step does not start talking during a pause).
+    const ready = () => wait(0);
+
     const speak = async (src: string) => {
+      if (!(await ready())) return;
       try {
         await presenter.current?.speak(src);
       } catch {
         /* missing or unreadable file: carry on */
       }
     };
+    const next = async (ms: number) => {
+      if (await wait(ms)) go(1);
+    };
 
     (async () => {
       switch (step.kind) {
         case "lobby":
           setStageLights(0.7);
-          break;
+          break; // waits for Space
         case "speech":
           setStageLights(0.9);
           await speak(step.src);
-          if (alive()) go(1);
+          await next(600);
           break;
         case "voters":
           setStageLights(1.1);
-          await speak(SCRIPT.thanksVoters); // stays on screen afterwards: Space to go on
+          // Thanks speech and the parade of avatars, then a moment to look at them.
+          await Promise.all([speak(SCRIPT.thanksVoters), wait((0.4 + voters.length * 0.35 + 1) * 1000)]);
+          await next(2500);
           break;
         case "award": {
           setStageLights(1);
           const src = awardAudio(step.result.position);
-          if (await audioExists(src)) if (alive()) await speak(src);
+          const nominees = Math.min(5, step.result.nominees.length);
+          await Promise.all([
+            (async () => {
+              if ((await audioExists(src)) && alive()) await speak(src);
+            })(),
+            wait((1.9 + nominees * 0.6 + 0.8) * 1000), // nominees animation
+          ]);
+          await next(2500);
           break;
         }
         case "reveal":
           if (step.result.winners.length === 0) {
             reveal();
+            await next(5000);
             break;
           }
           // "Et celui qui remporte cet award est nul autre que…", drumroll,
           // then the name with the victory sound.
           setStageLights(0.6);
           await speak(SCRIPT.revealLine);
-          if (!alive()) return;
+          if (!(await ready())) return;
           setStageLights(0.3);
           await drumroll(SCRIPT.drumrollSeconds);
-          if (!alive()) return;
+          if (!(await ready())) return;
           crash();
           fanfare();
           burst();
@@ -136,23 +195,26 @@ export default function Ceremony({
             const src = nameAudio(w.name);
             if (alive() && (await audioExists(src)) && alive()) await speak(src);
           }
+          await next(6000); // applause
           break;
         case "finale": {
           setStageLights(1.5);
           burst(true);
-          const id = setInterval(() => (alive() ? burst() : clearInterval(id)), 2500);
+          const id = setInterval(() => (alive() ? !pausedRef.current && burst() : clearInterval(id)), 2500);
           setTimeout(() => clearInterval(id), 15000);
           break;
         }
       }
     })();
-  }, [step, index, go]);
+  }, [step, index, go, voters.length]);
 
-  // Remote control: Space / Enter / → next, ← back, F fullscreen.
+  // Remote control: Space pause / play, → skip, ← back, F fullscreen.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight" || e.key === "PageDown") {
+      if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
+        if (!e.repeat) primary();
+      } else if (e.key === "ArrowRight" || e.key === "PageDown") {
         go(1);
       } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
         go(-1);
@@ -163,14 +225,20 @@ export default function Ceremony({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go]);
+  }, [go, primary]);
 
-  useEffect(() => () => setStageLights(1), []);
+  useEffect(
+    () => () => {
+      setStageLights(1);
+      resumeSfx();
+    },
+    [],
+  );
 
   const presenterMode = step.kind === "lobby" ? "hidden" : step.kind === "speech" ? "big" : "small";
 
   return (
-    <div className="fixed inset-0 cursor-pointer select-none overflow-hidden" onClick={() => go(1)}>
+    <div className="fixed inset-0 cursor-pointer select-none overflow-hidden" onClick={primary}>
       {/* Presenter: centre stage when speaking, in the corner otherwise. */}
       <motion.div
         className="pointer-events-none absolute bottom-0 z-10"
@@ -206,8 +274,24 @@ export default function Ceremony({
         </AnimatePresence>
       </div>
 
+      <AnimatePresence>
+        {paused && (
+          <motion.div
+            className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-sm"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <div className="text-center">
+              <p className="font-display text-7xl font-black text-foil">❚❚ Pause</p>
+              <p className="mt-4 text-white/60">Espace pour reprendre</p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <p className="pointer-events-none absolute bottom-3 right-4 text-xs text-white/25">
-        Étape {index} · Espace : suivant · ← : retour · F : plein écran
+        Étape {index} · Espace : pause · → : passer · ← : retour · F : plein écran
       </p>
     </div>
   );
@@ -226,7 +310,7 @@ function Lobby() {
         animate={{ opacity: [0.3, 1, 0.3] }}
         transition={{ duration: 2.4, repeat: Infinity }}
       >
-        Appuie sur Espace pour lever le rideau
+        Appuie sur Espace pour lancer la cérémonie, elle se déroulera toute seule
       </motion.p>
     </div>
   );
