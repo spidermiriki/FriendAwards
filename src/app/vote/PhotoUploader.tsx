@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import Avatar from "@/components/Avatar";
+import Portal from "@/components/Portal";
 import { preparePhoto } from "@/lib/cutout";
 import { removePhoto, uploadPhoto } from "./photo-actions";
 
@@ -88,10 +89,11 @@ export default function PhotoUploader({ name, photoUrl }: { name: string; photoU
         <span>{photoUrl ? "Changer ma photo" : "📷 Ajouter ma photo"}</span>
       </button>
 
+      <Portal>
       <AnimatePresence>
         {open && (
           <motion.div
-            className="fixed inset-0 z-40 grid place-items-center bg-black/75 px-4"
+            className="fixed inset-0 z-50 grid place-items-center bg-black/85 px-4 backdrop-blur-md"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -196,6 +198,7 @@ export default function PhotoUploader({ name, photoUrl }: { name: string; photoU
           </motion.div>
         )}
       </AnimatePresence>
+      </Portal>
     </>
   );
 }

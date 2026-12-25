@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import Avatar from "@/components/Avatar";
+import Portal from "@/components/Portal";
 import { usePresenterVoice } from "@/components/SitePresenter";
 import type { Participant } from "@/lib/data";
 import { login } from "./actions";
@@ -52,10 +53,11 @@ export default function LoginPicker({ participants }: { participants: Participan
         ))}
       </ul>
 
+      <Portal>
       <AnimatePresence>
         {selected && (
           <motion.div
-            className="fixed inset-0 z-20 grid place-items-center bg-black/70 px-4"
+            className="fixed inset-0 z-50 grid place-items-center bg-black/85 px-4 backdrop-blur-md"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -98,6 +100,7 @@ export default function LoginPicker({ participants }: { participants: Participan
           </motion.div>
         )}
       </AnimatePresence>
+      </Portal>
     </>
   );
 }
