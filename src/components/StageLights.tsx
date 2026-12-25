@@ -148,17 +148,19 @@ export default function StageLights({ intensity = 1 }: { intensity?: number }) {
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onMove);
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // "Reduce animations" (often on by default in Windows) slows the lights down
+    // instead of freezing them. The loop always runs: resizing clears the canvas.
+    const speed = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.3 : 1;
     const start = performance.now();
     let frame = 0;
     const render = () => {
-      const t = reduced ? 8 : (performance.now() - start) / 1000;
+      const t = 4 + ((performance.now() - start) / 1000) * speed;
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, t);
       gl.uniform2f(uMouse, mouse.x, mouse.y);
       gl.uniform1f(uIntensity, intensityRef.current);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (!reduced) frame = requestAnimationFrame(render);
+      frame = requestAnimationFrame(render);
     };
     render();
 
@@ -173,7 +175,7 @@ export default function StageLights({ intensity = 1 }: { intensity?: number }) {
     <canvas
       ref={canvasRef}
       aria-hidden
-      className="pointer-events-none fixed inset-0 -z-10 h-full w-full bg-black"
+      className="pointer-events-none fixed inset-0 z-0 h-full w-full bg-black"
     />
   );
 }
