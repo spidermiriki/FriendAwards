@@ -61,9 +61,17 @@ export default function AdminDashboard({
           <p className="text-xs uppercase tracking-[0.4em] text-gold/70">FriendAwards 2026</p>
           <h1 className="font-display text-4xl font-black text-foil">Régie</h1>
         </div>
-        <form action={adminLogout}>
-          <button className="text-sm text-white/50 hover:text-white">Se déconnecter</button>
-        </form>
+        <div className="flex items-center gap-4">
+          <a
+            href="/ceremonie"
+            className="rounded-full bg-gold px-5 py-2.5 font-bold text-black shadow-[0_0_40px_-8px_rgba(243,201,105,0.9)] transition hover:bg-[#ffe08f]"
+          >
+            Lancer la cérémonie 🎬
+          </a>
+          <form action={adminLogout}>
+            <button className="text-sm text-white/50 hover:text-white">Se déconnecter</button>
+          </form>
+        </div>
       </header>
 
       {error && (
