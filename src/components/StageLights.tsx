@@ -97,13 +97,15 @@ function compile(gl: WebGLRenderingContext, type: number, src: string) {
   return shader;
 }
 
-export default function StageLights({ intensity = 1 }: { intensity?: number }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const intensityRef = useRef(intensity);
+const EVENT = "stage-lights";
 
-  useEffect(() => {
-    intensityRef.current = intensity;
-  }, [intensity]);
+/** Dims (< 1) or flares (> 1) the stage lights from anywhere, with a smooth fade. */
+export function setStageLights(intensity: number) {
+  window.dispatchEvent(new CustomEvent(EVENT, { detail: intensity }));
+}
+
+export default function StageLights() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -144,9 +146,16 @@ export default function StageLights({ intensity = 1 }: { intensity?: number }) {
       mouse.y = canvas.height - e.clientY * scale;
     };
 
+    let intensity = 1;
+    let target = 1;
+    const onIntensity = (e: Event) => {
+      target = (e as CustomEvent<number>).detail;
+    };
+
     resize();
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onMove);
+    window.addEventListener(EVENT, onIntensity);
 
     // "Reduce animations" (often on by default in Windows) slows the lights down
     // instead of freezing them. The loop always runs: resizing clears the canvas.
@@ -158,7 +167,8 @@ export default function StageLights({ intensity = 1 }: { intensity?: number }) {
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, t);
       gl.uniform2f(uMouse, mouse.x, mouse.y);
-      gl.uniform1f(uIntensity, intensityRef.current);
+      intensity += (target - intensity) * 0.06;
+      gl.uniform1f(uIntensity, intensity);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       frame = requestAnimationFrame(render);
     };
@@ -168,6 +178,7 @@ export default function StageLights({ intensity = 1 }: { intensity?: number }) {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener(EVENT, onIntensity);
     };
   }, []);
 

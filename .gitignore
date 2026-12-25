@@ -44,3 +44,6 @@ next-env.d.ts
 
 # original presenter photo (the site uses the lighter presenter.webp)
 /public/presenter.png
+
+# raw recordings (the site uses the converted MP3s in public/audio)
+/public/*.mov

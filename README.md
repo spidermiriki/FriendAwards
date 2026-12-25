@@ -32,3 +32,18 @@ Après 5 mauvais codes, le compte est bloqué 10 minutes.
 
 - `voting_open` : `true` / `false`
 - `allow_self_vote` : autoriser à voter pour soi-même (`false` par défaut)
+
+## La cérémonie
+
+Depuis la régie : **Lancer la cérémonie 🎬** (ou `/ceremonie`). À projeter en plein écran.
+
+- **Espace** ou **→** : étape suivante · **←** : retour · **F** : plein écran
+- `?etape=N` pour reprendre à une étape après un rafraîchissement (le numéro est affiché en bas à droite)
+- **Répétition** sans base de données, avec de faux résultats : `/ceremonie/demo`
+
+Déroulé : intro → les votants défilent → pour chaque award, les nommés puis le roulement de tambour et le gagnant → final « Bonne année 2027 ».
+L'ordre des sons se change dans [src/app/ceremonie/script.ts](src/app/ceremonie/script.ts).
+
+Enregistrements facultatifs, joués automatiquement s'ils existent :
+- `public/audio/awards/1.mp3`, `2.mp3`… quand le titre de l'award apparaît (numéro = ordre dans la régie)
+- `public/audio/noms/homero.mp3`… juste après la victoire de la personne (minuscules, sans accents)
