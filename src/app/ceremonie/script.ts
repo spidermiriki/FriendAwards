@@ -12,7 +12,7 @@ export const SCRIPT = {
   /** Dance moves other than the usual ones, by first name. */
   specialMoves: { Diego: "twerk" } as Record<string, "twerk">,
   /** Played after the presentation of the candidates, just before the first award. */
-  beforeAwards: [] as string[],
+  beforeAwards: ["/audio/avant-awards.mp3"] as string[],
   /** Played after the last award, before the final screen ("bonne année" + end of the show). */
   closing: ["/audio/fin-ceremonie.mp3"],
   // "commence-vote" and "fin-vote" are said on the voting site (src/components/SitePresenter.tsx).
@@ -54,6 +54,11 @@ const AWARD_AUDIO: Record<string, string> = {
   "Le plus gros lâcheur": "lacheur",
   "Le plus gros miskine": "miskine",
   "Le mec toujours en retard": "retard",
+  "Le plus intelligent": "intelligent",
+  "Le plus cultivé": "cultive",
+  "Le plus de dates sans relation sérieuse": "dates-sans-serieux",
+  "L'award dépressif": "depressif",
+  "L'award Nathan": "nathan",
 };
 const AWARD_AUDIO_BY_SLUG = new Map(Object.entries(AWARD_AUDIO).map(([title, file]) => [slug(title), file]));
 
