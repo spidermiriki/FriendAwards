@@ -26,6 +26,10 @@ export type PresenterHandle = {
   /** Drives the mouth live from the microphone. Returns a stop function. */
   listenToMicrophone: () => Promise<() => void>;
   stop: () => void;
+  /** Pauses the current audio without ending its speak() promise. */
+  pause: () => void;
+  /** Resumes audio paused by pause(). */
+  resume: () => void;
 };
 
 type Props = {
@@ -192,6 +196,12 @@ const Presenter = forwardRef<PresenterHandle, Props>(function Presenter(
         };
       },
       stop,
+      pause() {
+        if (pendingRef.current) audioRef.current?.pause();
+      },
+      resume() {
+        if (pendingRef.current) audioRef.current?.play().catch(() => {});
+      },
     }),
     [ensureAudio, finish, stop],
   );
