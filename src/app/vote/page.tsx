@@ -3,6 +3,7 @@ import { getSessionId } from "@/lib/session";
 import LoginPicker from "./LoginPicker";
 import Ballot from "./Ballot";
 import { logout } from "./actions";
+import PhotoUploader from "./PhotoUploader";
 
 export const metadata = { title: "Voter · FriendAwards 2026" };
 
@@ -31,6 +32,7 @@ export default async function VotePage() {
   if (voted) {
     return (
       <Shell title="Tu as déjà voté" subtitle={`Merci ${me.name}. Rendez-vous le 31 pour la cérémonie 🍾`}>
+        <PhotoUploader name={me.name} photoUrl={me.photo_url} />
         {logoutButton}
       </Shell>
     );
@@ -53,9 +55,12 @@ export default async function VotePage() {
 
   return (
     <main className="flex flex-1 flex-col items-center px-4 py-10">
-      <p className="mb-8 text-sm text-white/60">
-        Connecté en tant que <strong className="text-gold">{me.name}</strong>
-      </p>
+      <div className="mb-8 flex flex-col items-center gap-3">
+        <p className="text-sm text-white/60">
+          Connecté en tant que <strong className="text-gold">{me.name}</strong>
+        </p>
+        <PhotoUploader name={me.name} photoUrl={me.photo_url} />
+      </div>
       <Ballot awards={awards} nominees={nominees} />
       <div className="mt-10">{logoutButton}</div>
     </main>
