@@ -9,6 +9,7 @@ import { setStageLights } from "@/components/StageLights";
 import type { Participant } from "@/lib/data";
 import type { AwardResult, Nominee } from "@/lib/results";
 import { crash, drumroll, fanfare, pauseSfx, punch, resumeSfx, whoosh } from "@/lib/sfx";
+import Goat, { goatRanking, type GoatRanking } from "./Goat";
 import Interlude, { INTERLUDE_HITS } from "./Interlude";
 import { SCRIPT, awardAudio, nameAudio } from "./script";
 
@@ -19,7 +20,11 @@ type Step =
   | { kind: "voters" }
   | { kind: "award"; result: AwardResult; index: number }
   | { kind: "reveal"; result: AwardResult; index: number }
+  | { kind: "goat"; ranking: GoatRanking }
   | { kind: "finale" };
+
+/** Optional recording said when the GOAT of the year comes up. */
+const GOAT_AUDIO = "/audio/goat.mp3";
 
 const GOLD = ["#f3c969", "#fff4cf", "#b8862b", "#ffffff"];
 
@@ -50,8 +55,9 @@ export default function Ceremony({
   /** Step to start from (?etape=N), to rehearse or resume after a refresh. */
   startAt?: number;
 }) {
-  const steps = useMemo<Step[]>(
-    () => [
+  const steps = useMemo<Step[]>(() => {
+    const ranking = goatRanking(results);
+    return [
       { kind: "lobby" },
       ...SCRIPT.opening.flatMap((src, i) => [
         { kind: "speech" as const, src },
@@ -63,11 +69,11 @@ export default function Ceremony({
         { kind: "award" as const, result, index },
         { kind: "reveal" as const, result, index },
       ]),
+      ...(ranking ? [{ kind: "goat" as const, ranking }] : []),
       ...SCRIPT.closing.map((src) => ({ kind: "speech" as const, src })),
-      { kind: "finale" },
-    ],
-    [results],
-  );
+      { kind: "finale" as const },
+    ];
+  }, [results]);
 
   const [index, setIndex] = useState(() => Math.min(Math.max(0, startAt), steps.length - 1));
   // Index of the reveal step whose winner is shown (so a new step starts hidden).
@@ -86,6 +92,8 @@ export default function Ceremony({
   const musicAnalyser = useRef<AnalyserNode | null>(null);
   // Interlude progress, tied to its step index (so it restarts from 0 on replay).
   const [interlude, setInterlude] = useState({ at: -1, phase: 0 });
+  // GOAT progress (rows of the ranking revealed, then the GOAT), same idea.
+  const [goat, setGoat] = useState({ at: -1, phase: 0 });
   // Bumped on every step change so a skipped step's async work stops early.
   const epoch = useRef(0);
   const step = steps[index];
@@ -283,6 +291,39 @@ export default function Ceremony({
           ducked.current = false;
           await next(3500);
           break;
+        case "goat": {
+          // Ranking from 5th up to 2nd, drumroll, then the GOAT(s).
+          const phase = (n: number) => setGoat({ at: index, phase: n });
+          setStageLights(1);
+          await Promise.all([
+            (async () => {
+              if ((await audioExists(GOAT_AUDIO)) && alive()) await speak(GOAT_AUDIO);
+            })(),
+            wait(2500),
+          ]);
+          for (let i = 1; i <= step.ranking.rest.length; i++) {
+            if (!(await wait(i === 1 ? 0 : 1400))) return;
+            phase(i);
+          }
+          if (!(await wait(1600))) return;
+          setStageLights(0.3);
+          ducked.current = true;
+          await drumroll(SCRIPT.drumrollSeconds);
+          if (!(await ready())) return;
+          crash();
+          fanfare();
+          burst(true);
+          setStageLights(1.8);
+          phase(step.ranking.rest.length + 1);
+          for (const e of step.ranking.top) {
+            const src = nameAudio(e.person.name);
+            if (alive() && (await audioExists(src)) && alive()) await speak(src);
+          }
+          if (!(await wait(3000))) return;
+          ducked.current = false;
+          await next(5000);
+          break;
+        }
         case "finale": {
           setStageLights(1.5);
           burst(true);
@@ -359,6 +400,7 @@ export default function Ceremony({
             {step.kind === "voters" && <Voters voters={voters} />}
             {step.kind === "award" && <AwardIntro result={step.result} index={step.index} total={results.length} />}
             {step.kind === "reveal" && <Reveal result={step.result} revealed={revealedAt === index} />}
+            {step.kind === "goat" && <Goat ranking={step.ranking} phase={goat.at === index ? goat.phase : 0} />}
             {step.kind === "finale" && <Finale results={results} />}
           </motion.div>
         </AnimatePresence>
