@@ -59,6 +59,18 @@ const AWARD_AUDIO: Record<string, string> = {
   "Le plus de dates sans relation sérieuse": "dates-sans-serieux",
   "L'award dépressif": "depressif",
   "L'award Nathan": "nathan",
+  "Le plus gros fumeur de puff": "puff",
+  "Le meilleur sportif": "sportif",
+  "Le meilleur à l'unif": "unif",
+  "Le plus con": "plus-con",
+  "La plus belle meuf": "belle-meuf",
+  "Les goûts mec/meuf les plus catastrophiques": "gouts-catastrophiques",
+  "Le plus gros red flag": "red-flag",
+  "Le plus gros gratteur": "gratteur",
+  "L'award asexuel": "asexuel",
+  "Le mieux sapé": "sape",
+  "Le plus gros random": "random",
+  "Le plus de caca": "caca",
 };
 const AWARD_AUDIO_BY_SLUG = new Map(Object.entries(AWARD_AUDIO).map(([title, file]) => [slug(title), file]));
 
