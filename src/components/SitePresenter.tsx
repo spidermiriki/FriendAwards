@@ -98,35 +98,33 @@ export default function SitePresenter({ children }: { children: React.ReactNode 
   return (
     <VoiceContext.Provider value={voice}>
       {/* The page never sits under the presenter: a reserved column on desktop,
-          a head-and-shoulders band at the top on mobile. */}
+          a head-and-shoulders band at the top on mobile. One element whose classes
+          change, so the presenter (and its audio) is never re-created. */}
       <div className="flex flex-1 flex-col lg:pl-[min(27vh,17rem)]">
-        {!desktop && (
-          <motion.div
-            initial={false}
-            animate={{ height: speaking ? "26vh" : "17vh" }}
-            transition={{ type: "spring", stiffness: 120, damping: 18 }}
-            className="pointer-events-none sticky top-0 z-30 flex shrink-0 justify-center overflow-hidden bg-gradient-to-b from-black via-black/85 to-transparent"
-          >
-            {/* Twice the band's height: only the head and shoulders show. */}
-            <div className="h-[200%]">{puppet}</div>
-            {bubble}
-          </motion.div>
-        )}
+        <motion.div
+          initial={false}
+          animate={{
+            height: desktop
+              ? speaking
+                ? "min(36vh, 22.5rem)"
+                : "min(26vh, 16rem)"
+              : speaking
+                ? "26vh"
+                : "17vh",
+          }}
+          transition={{ type: "spring", stiffness: 120, damping: 18 }}
+          className={
+            desktop
+              ? "pointer-events-none fixed bottom-0 left-0 z-30"
+              : "pointer-events-none sticky top-0 z-30 flex shrink-0 justify-center overflow-hidden bg-gradient-to-b from-black via-black/85 to-transparent"
+          }
+        >
+          {/* Mobile: twice the band's height, so only the head and shoulders show. */}
+          <div className={desktop ? "h-full" : "h-[200%]"}>{puppet}</div>
+          {bubble}
+        </motion.div>
         {children}
       </div>
-      {desktop && (
-        <div className="pointer-events-none fixed bottom-0 left-0 z-30">
-          {bubble}
-          {/* Speaking size stays inside the reserved column (height x 0.745 = width). */}
-          <motion.div
-            initial={false}
-            animate={{ height: speaking ? "min(36vh, 22.5rem)" : "min(26vh, 16rem)" }}
-            transition={{ type: "spring", stiffness: 120, damping: 18 }}
-          >
-            {puppet}
-          </motion.div>
-        </div>
-      )}
     </VoiceContext.Provider>
   );
 }

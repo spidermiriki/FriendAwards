@@ -360,7 +360,7 @@ function Winner({ winner, delay, total }: { winner: Nominee; delay: number; tota
       animate={{ scale: 1, rotate: 0 }}
       transition={{ delay, type: "spring", stiffness: 160, damping: 11 }}
     >
-      <div className="rounded-full p-2 shadow-[0_0_120px_20px_rgba(243,201,105,0.55)]">
+      <div className="drop-shadow-[0_0_50px_rgba(243,201,105,0.7)]">
         <Avatar name={winner.name} photoUrl={winner.photo_url} size={200} />
       </div>
       <span className="font-display text-6xl font-black text-foil sm:text-8xl">{winner.name}</span>

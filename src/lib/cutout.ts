@@ -3,7 +3,9 @@
  * first use, then cached) and a square crop framed on the head.
  */
 
-const SIZE = 640;
+// Output: 3:4 portrait, same proportions as the Avatar box.
+const OUT_W = 480;
+const OUT_H = 640;
 const MAX_INPUT = 1024;
 
 function loadImage(src: Blob): Promise<HTMLImageElement> {
@@ -35,15 +37,16 @@ async function normalize(file: File): Promise<Blob> {
   );
 }
 
-/** Square crop: head and shoulders for cut-outs, centred for plain photos. */
-async function squareCrop(src: Blob, cutout: boolean): Promise<Blob> {
+/** 3:4 crop: face and upper body for cut-outs, centred for plain photos. */
+async function portraitCrop(src: Blob, cutout: boolean): Promise<Blob> {
   const img = await loadImage(src);
   const w = img.naturalWidth;
   const h = img.naturalHeight;
-  // Default: centred square on the whole photo.
-  let side = Math.min(w, h);
-  let x = (w - side) / 2;
-  let y = (h - side) / 2;
+  // Default: the largest centred 3:4 rectangle.
+  let cw = Math.min(w, (h * 3) / 4);
+  let ch = (cw * 4) / 3;
+  let x = (w - cw) / 2;
+  let y = (h - ch) / 2;
 
   if (cutout) {
     const probe = document.createElement("canvas");
@@ -84,17 +87,25 @@ async function squareCrop(src: Blob, cutout: boolean): Promise<Blob> {
         }
       }
       const headW = Math.max(hMax - hMin, 1);
-      // Head and shoulders: about 1.7 head widths, head near the top.
-      side = Math.min(headW * 1.7, Math.max(w, h));
-      x = (hMin + hMax) / 2 - side / 2;
-      y = top - side * 0.06;
+      // Like the presenter: about 2.4 head widths across, head at the top,
+      // the upper body filling the rest.
+      cw = headW * 2.4;
+      ch = (cw * 4) / 3;
+      y = top - ch * 0.04;
+      // Photo cut at the chest: end the frame at the bottom edge (zooms in a bit)
+      // so the figure stands on the bottom instead of floating.
+      if (y + ch > h) {
+        ch = h - y;
+        cw = (ch * 3) / 4;
+      }
+      x = (hMin + hMax) / 2 - cw / 2;
     }
   }
 
   const out = document.createElement("canvas");
-  out.width = SIZE;
-  out.height = SIZE;
-  out.getContext("2d")!.drawImage(img, x, y, side, side, 0, 0, SIZE, SIZE);
+  out.width = OUT_W;
+  out.height = OUT_H;
+  out.getContext("2d")!.drawImage(img, x, y, cw, ch, 0, 0, OUT_W, OUT_H);
   return canvasToBlob(out);
 }
 
@@ -104,7 +115,7 @@ export type Progress = (label: string, ratio: number) => void;
 export async function preparePhoto(file: File, onProgress: Progress) {
   onProgress("Préparation…", 0);
   const normalized = await normalize(file);
-  const plain = await squareCrop(normalized, false);
+  const plain = await portraitCrop(normalized, false);
 
   const { removeBackground } = await import("@imgly/background-removal");
   const removed = await removeBackground(normalized, {
@@ -116,6 +127,6 @@ export async function preparePhoto(file: File, onProgress: Progress) {
     },
   });
   onProgress("Cadrage…", 1);
-  const cutout = await squareCrop(removed, true);
+  const cutout = await portraitCrop(removed, true);
   return { cutout, plain };
 }

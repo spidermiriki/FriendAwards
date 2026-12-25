@@ -8,8 +8,16 @@ import { removePhoto, uploadPhoto } from "./photo-actions";
 
 type Prepared = { cutout: Blob; plain: Blob; cutoutUrl: string; plainUrl: string };
 
+/** Set by the login form: open the photo window as soon as the voter arrives. */
+export const PHOTO_PROMPT = "fa_photo_prompt";
+
 export default function PhotoUploader({ name, photoUrl }: { name: string; photoUrl: string | null }) {
-  const [open, setOpen] = useState(false);
+  // Opens by itself right after a login when the voter has no photo yet
+  // (this component first renders in the browser after the login, never on the server then).
+  const [open, setOpen] = useState(
+    () => typeof window !== "undefined" && !photoUrl && sessionStorage.getItem(PHOTO_PROMPT) === "1",
+  );
+  const [prompted] = useState(open);
   const [busy, setBusy] = useState<{ label: string; ratio: number } | null>(null);
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [useCutout, setUseCutout] = useState(true);
@@ -28,6 +36,7 @@ export default function PhotoUploader({ name, photoUrl }: { name: string; photoU
   );
 
   const close = () => {
+    sessionStorage.removeItem(PHOTO_PROMPT);
     setOpen(false);
     setPrepared(null);
     setError(null);
@@ -95,7 +104,7 @@ export default function PhotoUploader({ name, photoUrl }: { name: string; photoU
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.92, y: 20 }}
             >
-              <h2 className="font-display text-2xl font-bold">Ta photo</h2>
+              <h2 className="font-display text-2xl font-bold">{prompted && !photoUrl ? `Bienvenue ${name} !` : "Ta photo"}</h2>
               <p className="text-sm text-white/60">
                 Elle apparaîtra sur les bulletins et pendant la cérémonie. Le fond est retiré automatiquement.
               </p>
@@ -180,7 +189,7 @@ export default function PhotoUploader({ name, photoUrl }: { name: string; photoU
                   </button>
                 )}
                 <button onClick={close} disabled={!!busy || saving} className="py-2 text-sm text-white/50 hover:text-white">
-                  Fermer
+                  {prompted && !photoUrl ? "Plus tard" : "Fermer"}
                 </button>
               </div>
             </motion.div>
