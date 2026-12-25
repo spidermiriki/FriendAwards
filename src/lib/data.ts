@@ -31,6 +31,14 @@ export async function hasVoted(voterId: string): Promise<boolean> {
   return (count ?? 0) > 0;
 }
 
+export type VoteRow = { voter_id: string; award_id: string; nominee_id: string };
+
+export async function getAllVotes(): Promise<VoteRow[]> {
+  const { data, error } = await db().from("votes").select("voter_id, award_id, nominee_id");
+  if (error) throw error;
+  return data;
+}
+
 export async function getSetting<T>(key: string, fallback: T): Promise<T> {
   const { data, error } = await db().from("settings").select("value").eq("key", key).maybeSingle();
   if (error) throw error;
