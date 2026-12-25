@@ -16,6 +16,10 @@ export const SCRIPT = {
   revealLine: "/audio/gagnant.mp3",
   /** Length of the drumroll before each winner, in seconds. */
   drumrollSeconds: 3.2,
+  /** Background music, looped from the curtain to the end. */
+  music: "/audio/theme-ceremonie.ogg",
+  /** Music volume (0 to 1): normally, under the voice and drumroll, at the finale. */
+  musicVolume: { normal: 0.35, underVoice: 0.08, finale: 0.55 },
 };
 
 /**

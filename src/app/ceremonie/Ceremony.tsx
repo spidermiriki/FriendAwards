@@ -72,6 +72,11 @@ export default function Ceremony({
   const [paused, setPaused] = useState(index > 0);
   const pausedRef = useRef(index > 0);
   const presenter = useRef<PresenterHandle>(null);
+  // Background music: lowered under the voice and the drumroll.
+  const music = useRef<HTMLAudioElement | null>(null);
+  const speaking = useRef(false);
+  const ducked = useRef(false);
+  const finale = useRef(false);
   // Bumped on every step change so a skipped step's async work stops early.
   const epoch = useRef(0);
   const step = steps[index];
@@ -83,6 +88,37 @@ export default function Ceremony({
     [steps.length],
   );
 
+  // Must first run inside a key press or click (browser autoplay rules).
+  const startMusic = useCallback(() => {
+    if (!music.current) {
+      const audio = new Audio(SCRIPT.music);
+      audio.loop = true;
+      audio.volume = 0;
+      music.current = audio;
+    }
+    music.current.play().catch(() => {});
+  }, []);
+
+  // Smooth volume changes: fades in, dips under the voice, swells at the finale.
+  useEffect(() => {
+    const id = setInterval(() => {
+      const audio = music.current;
+      if (!audio) return;
+      const v = SCRIPT.musicVolume;
+      const target = finale.current ? v.finale : speaking.current || ducked.current ? v.underVoice : v.normal;
+      const delta = (target - audio.volume) * (target < audio.volume ? 0.25 : 0.08);
+      audio.volume = Math.min(1, Math.max(0, audio.volume + delta));
+    }, 50);
+    return () => {
+      clearInterval(id);
+      music.current?.pause();
+    };
+  }, []);
+
+  const onSpeaking = useCallback((s: boolean) => {
+    speaking.current = s;
+  }, []);
+
   const togglePause = useCallback(() => {
     const next = !pausedRef.current;
     pausedRef.current = next;
@@ -90,27 +126,32 @@ export default function Ceremony({
     if (next) {
       presenter.current?.pause();
       pauseSfx();
+      music.current?.pause();
     } else {
       presenter.current?.unlock(); // no-op while a speech is paused
       presenter.current?.resume();
       resumeSfx();
+      startMusic();
     }
-  }, []);
+  }, [startMusic]);
 
   // Space / click: lifts the curtain from the lobby (the gesture browsers need
   // before playing sound), then pauses and resumes.
   const primary = useCallback(() => {
     if (steps[index].kind === "lobby" && !pausedRef.current) {
       presenter.current?.unlock();
+      startMusic();
       go(1);
     } else togglePause();
-  }, [steps, index, go, togglePause]);
+  }, [steps, index, go, togglePause, startMusic]);
 
   // Run each step, then move on by itself: speech, drumroll, reveal, next award…
   useEffect(() => {
     const mine = ++epoch.current;
     const alive = () => epoch.current === mine;
     presenter.current?.stop();
+    ducked.current = false;
+    finale.current = step.kind === "finale";
     const reveal = () => setRevealedAt(index);
 
     // Waits `ms` of unpaused time; false if the step was left meanwhile.
@@ -184,6 +225,7 @@ export default function Ceremony({
           await speak(SCRIPT.revealLine);
           if (!(await ready())) return;
           setStageLights(0.3);
+          ducked.current = true; // until the applause dies down
           await drumroll(SCRIPT.drumrollSeconds);
           if (!(await ready())) return;
           crash();
@@ -195,7 +237,9 @@ export default function Ceremony({
             const src = nameAudio(w.name);
             if (alive() && (await audioExists(src)) && alive()) await speak(src);
           }
-          await next(6000); // applause
+          if (!(await wait(2500))) return; // applause
+          ducked.current = false;
+          await next(3500);
           break;
         case "finale": {
           setStageLights(1.5);
@@ -252,7 +296,7 @@ export default function Ceremony({
         }
         transition={{ type: "spring", stiffness: 70, damping: 18 }}
       >
-        <Presenter ref={presenter} className="h-full drop-shadow-[0_0_80px_rgba(243,201,105,0.35)]" />
+        <Presenter ref={presenter} onSpeakingChange={onSpeaking} className="h-full drop-shadow-[0_0_80px_rgba(243,201,105,0.35)]" />
       </motion.div>
 
       <div className="absolute inset-0 flex items-center justify-center px-8 lg:pl-[36vh]">
