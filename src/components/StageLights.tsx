@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Full-screen WebGL background: a black stage with sweeping spotlights,
@@ -106,11 +106,20 @@ export function setStageLights(intensity: number) {
 
 export default function StageLights() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // The browser may drop the WebGL context when the GPU is busy (big animations,
+  // confetti): the canvas then goes black. A new canvas gets a fresh context.
+  const [generation, setGeneration] = useState(0);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const gl = canvas?.getContext("webgl", { antialias: false, alpha: false });
     if (!canvas || !gl) return;
+
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      setTimeout(() => setGeneration((g) => g + 1), 300);
+    };
+    canvas.addEventListener("webglcontextlost", onLost);
 
     const program = gl.createProgram()!;
     gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERTEX));
@@ -149,7 +158,8 @@ export default function StageLights() {
     let intensity = 1;
     let target = 1;
     const onIntensity = (e: Event) => {
-      target = (e as CustomEvent<number>).detail;
+      const value = (e as CustomEvent<number>).detail;
+      if (Number.isFinite(value)) target = value; // a NaN would black out the stage for good
     };
 
     resize();
@@ -163,6 +173,7 @@ export default function StageLights() {
     const start = performance.now();
     let frame = 0;
     const render = () => {
+      if (gl.isContextLost()) return; // a new canvas takes over
       const t = 4 + ((performance.now() - start) / 1000) * speed;
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, t);
@@ -176,14 +187,16 @@ export default function StageLights() {
 
     return () => {
       cancelAnimationFrame(frame);
+      canvas.removeEventListener("webglcontextlost", onLost);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener(EVENT, onIntensity);
     };
-  }, []);
+  }, [generation]);
 
   return (
     <canvas
+      key={generation}
       ref={canvasRef}
       aria-hidden
       className="pointer-events-none fixed inset-0 z-0 h-full w-full bg-black"
