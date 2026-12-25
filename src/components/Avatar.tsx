@@ -1,18 +1,24 @@
 /* eslint-disable @next/next/no-img-element */
 
-const GRADIENTS = [
-  "from-amber-300 to-rose-500",
-  "from-fuchsia-400 to-indigo-500",
-  "from-cyan-300 to-blue-600",
-  "from-lime-300 to-emerald-600",
-  "from-orange-300 to-red-600",
-  "from-violet-300 to-purple-700",
+/**
+ * A participant shown like the presenter: a cut-out figure (face and upper body),
+ * no frame. Everyone gets the same 3:4 box, so they all line up at the same size.
+ * Without a photo: a stylised silhouette in the person's colours, with their initial.
+ */
+
+const PALETTES: [string, string][] = [
+  ["#fcd34d", "#f43f5e"],
+  ["#e879f9", "#6366f1"],
+  ["#67e8f9", "#2563eb"],
+  ["#bef264", "#059669"],
+  ["#fdba74", "#dc2626"],
+  ["#c4b5fd", "#7e22ce"],
 ];
 
-function gradientFor(name: string) {
+function paletteFor(name: string) {
   let h = 0;
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return GRADIENTS[h % GRADIENTS.length];
+  return { colors: PALETTES[h % PALETTES.length], id: `av-${h.toString(36)}` };
 }
 
 export default function Avatar({
@@ -22,26 +28,55 @@ export default function Avatar({
 }: {
   name: string;
   photoUrl?: string | null;
+  /** Width in pixels; the height is 4/3 of it. */
   size?: number;
 }) {
+  const width = size;
+  const height = Math.round((size * 4) / 3);
+
   if (photoUrl) {
-    // Cut-out photos have a transparent background: the colour gradient shows behind.
     return (
-      <span
-        className={`block overflow-hidden rounded-full bg-gradient-to-br ${gradientFor(name)} ring-2 ring-gold/40`}
-        style={{ width: size, height: size }}
-      >
-        <img src={photoUrl} alt="" width={size} height={size} className="h-full w-full object-cover object-top" />
+      <span className="flex shrink-0 items-end justify-center" style={{ width, height }}>
+        <img
+          src={photoUrl}
+          alt=""
+          width={width}
+          height={height}
+          className="h-full w-full rounded-xl object-contain object-bottom drop-shadow-[0_0_14px_rgba(243,201,105,0.35)]"
+        />
       </span>
     );
   }
+
+  const { colors, id } = paletteFor(name);
   return (
-    <span
+    <svg
       aria-hidden
-      className={`grid place-items-center rounded-full bg-gradient-to-br ${gradientFor(name)} font-display font-bold text-black ring-2 ring-gold/40`}
-      style={{ width: size, height: size, fontSize: size * 0.42 }}
+      viewBox="0 0 90 120"
+      width={width}
+      height={height}
+      className="shrink-0 drop-shadow-[0_0_14px_rgba(243,201,105,0.25)]"
     >
-      {name.charAt(0).toUpperCase()}
-    </span>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={colors[0]} />
+          <stop offset="1" stopColor={colors[1]} />
+        </linearGradient>
+      </defs>
+      {/* Head and shoulders. */}
+      <circle cx="45" cy="34" r="22" fill={`url(#${id})`} />
+      <path d="M6 120c0-28 17-46 39-46s39 18 39 46z" fill={`url(#${id})`} />
+      <text
+        x="45"
+        y="107"
+        textAnchor="middle"
+        fontSize="26"
+        fontWeight="900"
+        fill="rgba(0,0,0,0.75)"
+        style={{ fontFamily: "var(--font-display), serif" }}
+      >
+        {name.charAt(0).toUpperCase()}
+      </text>
+    </svg>
   );
 }

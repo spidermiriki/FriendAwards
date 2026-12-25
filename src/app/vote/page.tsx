@@ -21,19 +21,28 @@ export default async function VotePage() {
   }
 
   const [voted, open] = await Promise.all([hasVoted(me.id), getSetting("voting_open", true)]);
-  const logoutButton = (
-    <form action={logout}>
-      <button className="text-sm text-white/50 underline-offset-4 hover:text-white hover:underline">
-        Ce n&apos;est pas moi, me déconnecter
-      </button>
-    </form>
+
+  // Who is logged in, their photo and a clear way out, on every logged-in screen.
+  const userBar = (
+    <div className="flex flex-col items-center gap-3">
+      <p className="text-sm text-white/60">
+        Connecté en tant que <strong className="text-gold">{me.name}</strong>
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <PhotoUploader name={me.name} photoUrl={me.photo_url} />
+        <form action={logout}>
+          <button className="glass rounded-full px-4 py-2.5 text-sm transition hover:border-rose-400/60 hover:text-rose-200">
+            ⏻ Se déconnecter
+          </button>
+        </form>
+      </div>
+    </div>
   );
 
   if (voted) {
     return (
       <Shell title="Tu as déjà voté" subtitle={`Merci ${me.name}. Rendez-vous le 31 pour la cérémonie 🍾`}>
-        <PhotoUploader name={me.name} photoUrl={me.photo_url} />
-        {logoutButton}
+        {userBar}
       </Shell>
     );
   }
@@ -41,7 +50,7 @@ export default async function VotePage() {
   if (!open) {
     return (
       <Shell title="Les votes sont fermés" subtitle="Trop tard ! Place au spectacle.">
-        {logoutButton}
+        {userBar}
       </Shell>
     );
   }
@@ -55,14 +64,8 @@ export default async function VotePage() {
 
   return (
     <main className="flex flex-1 flex-col items-center px-4 py-10">
-      <div className="mb-8 flex flex-col items-center gap-3">
-        <p className="text-sm text-white/60">
-          Connecté en tant que <strong className="text-gold">{me.name}</strong>
-        </p>
-        <PhotoUploader name={me.name} photoUrl={me.photo_url} />
-      </div>
+      <div className="mb-8">{userBar}</div>
       <Ballot awards={awards} nominees={nominees} />
-      <div className="mt-10">{logoutButton}</div>
     </main>
   );
 }

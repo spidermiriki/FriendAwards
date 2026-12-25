@@ -6,6 +6,7 @@ import Avatar from "@/components/Avatar";
 import { usePresenterVoice } from "@/components/SitePresenter";
 import type { Participant } from "@/lib/data";
 import { login } from "./actions";
+import { PHOTO_PROMPT } from "./PhotoUploader";
 
 export default function LoginPicker({ participants }: { participants: Participant[] }) {
   const [selected, setSelected] = useState<Participant | null>(null);
@@ -24,6 +25,9 @@ export default function LoginPicker({ participants }: { participants: Participan
       if (!res.ok) {
         setError(res.error);
         setPin("");
+      } else if (!selected.photo_url) {
+        // Fresh login without a photo: the photo window opens right away.
+        sessionStorage.setItem(PHOTO_PROMPT, "1");
       }
     });
   };

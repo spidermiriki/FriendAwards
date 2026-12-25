@@ -98,7 +98,7 @@ const Presenter = forwardRef<PresenterHandle, Props>(function Presenter(
       audioRef.current = audio;
     }
     analyser.connect(ctx.destination);
-    void ctx.resume();
+    ctx.resume().catch(() => {});
     return { ctx, analyser, audio: audioRef.current };
   }, []);
 
