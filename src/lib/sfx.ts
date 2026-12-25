@@ -92,6 +92,51 @@ export function crash() {
   kick.stop(at + 0.6);
 }
 
+/** Cartoon punch: a low thump with a slap on top. */
+export function punch() {
+  const { ctx, noise } = audio();
+  const at = ctx.currentTime + 0.01;
+  const thump = ctx.createOscillator();
+  thump.frequency.setValueAtTime(160, at);
+  thump.frequency.exponentialRampToValueAtTime(45, at + 0.18);
+  const thumpEnv = ctx.createGain();
+  thumpEnv.gain.setValueAtTime(0.9, at);
+  thumpEnv.gain.exponentialRampToValueAtTime(0.001, at + 0.25);
+  thump.connect(thumpEnv).connect(ctx.destination);
+  thump.start(at);
+  thump.stop(at + 0.3);
+
+  const slap = ctx.createBufferSource();
+  slap.buffer = noise;
+  const low = ctx.createBiquadFilter();
+  low.type = "lowpass";
+  low.frequency.value = 2500;
+  const slapEnv = ctx.createGain();
+  slapEnv.gain.setValueAtTime(0.6, at);
+  slapEnv.gain.exponentialRampToValueAtTime(0.001, at + 0.09);
+  slap.connect(low).connect(slapEnv).connect(ctx.destination);
+  slap.start(at, Math.random(), 0.1);
+}
+
+/** Rising swoosh, for something flying across the screen. */
+export function whoosh(seconds = 0.6) {
+  const { ctx, noise } = audio();
+  const at = ctx.currentTime + 0.01;
+  const src = ctx.createBufferSource();
+  src.buffer = noise;
+  const band = ctx.createBiquadFilter();
+  band.type = "bandpass";
+  band.Q.value = 3;
+  band.frequency.setValueAtTime(300, at);
+  band.frequency.exponentialRampToValueAtTime(2500, at + seconds);
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0, at);
+  env.gain.linearRampToValueAtTime(0.5, at + seconds * 0.6);
+  env.gain.exponentialRampToValueAtTime(0.001, at + seconds);
+  src.connect(band).connect(env).connect(ctx.destination);
+  src.start(at, Math.random(), seconds + 0.05);
+}
+
 /**
  * Victory sting: a short brass-like fanfare (ta-ta-taaa) over a burst of applause.
  * Kept fairly quiet so the winner's name stays audible on top of it.

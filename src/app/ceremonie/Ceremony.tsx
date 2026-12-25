@@ -8,12 +8,14 @@ import Presenter, { type PresenterHandle } from "@/components/Presenter";
 import { setStageLights } from "@/components/StageLights";
 import type { Participant } from "@/lib/data";
 import type { AwardResult, Nominee } from "@/lib/results";
-import { crash, drumroll, fanfare, pauseSfx, resumeSfx } from "@/lib/sfx";
+import { crash, drumroll, fanfare, pauseSfx, punch, resumeSfx, whoosh } from "@/lib/sfx";
+import Interlude, { INTERLUDE_HITS } from "./Interlude";
 import { SCRIPT, awardAudio, nameAudio } from "./script";
 
 type Step =
   | { kind: "lobby" }
   | { kind: "speech"; src: string }
+  | { kind: "interlude" }
   | { kind: "voters" }
   | { kind: "award"; result: AwardResult; index: number }
   | { kind: "reveal"; result: AwardResult; index: number }
@@ -51,7 +53,10 @@ export default function Ceremony({
   const steps = useMemo<Step[]>(
     () => [
       { kind: "lobby" },
-      ...SCRIPT.opening.map((src) => ({ kind: "speech" as const, src })),
+      ...SCRIPT.opening.flatMap((src, i) => [
+        { kind: "speech" as const, src },
+        ...(i + 1 === SCRIPT.interludeAfter ? [{ kind: "interlude" as const }] : []),
+      ]),
       { kind: "voters" },
       ...SCRIPT.beforeAwards.map((src) => ({ kind: "speech" as const, src })),
       ...results.flatMap((result, index) => [
@@ -77,6 +82,10 @@ export default function Ceremony({
   const speaking = useRef(false);
   const ducked = useRef(false);
   const finale = useRef(false);
+  // Music loudness, for the interlude dancing on the beat.
+  const musicAnalyser = useRef<AnalyserNode | null>(null);
+  // Interlude progress, tied to its step index (so it restarts from 0 on replay).
+  const [interlude, setInterlude] = useState({ at: -1, phase: 0 });
   // Bumped on every step change so a skipped step's async work stops early.
   const epoch = useRef(0);
   const step = steps[index];
@@ -95,7 +104,18 @@ export default function Ceremony({
       audio.loop = true;
       audio.volume = 0;
       music.current = audio;
+      try {
+        const ctx = new AudioContext();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 128;
+        analyser.smoothingTimeConstant = 0.5;
+        ctx.createMediaElementSource(audio).connect(analyser).connect(ctx.destination);
+        musicAnalyser.current = analyser;
+      } catch {
+        /* no analyser: the interlude dances on a fixed tempo */
+      }
     }
+    void (musicAnalyser.current?.context as AudioContext | undefined)?.resume();
     music.current.play().catch(() => {});
   }, []);
 
@@ -151,7 +171,7 @@ export default function Ceremony({
     const alive = () => epoch.current === mine;
     presenter.current?.stop();
     ducked.current = false;
-    finale.current = step.kind === "finale";
+    finale.current = step.kind === "finale" || step.kind === "interlude"; // music up
     const reveal = () => setRevealedAt(index);
 
     // Waits `ms` of unpaused time; false if the step was left meanwhile.
@@ -194,6 +214,28 @@ export default function Ceremony({
           await speak(step.src);
           await next(600);
           break;
+        case "interlude": {
+          // FriendAwards dances, the 7 fights the 6 of 2026 and takes its place.
+          const phase = (n: number) => setInterlude({ at: index, phase: n });
+          if (!(await wait(2800))) return;
+          phase(1);
+          whoosh(0.5);
+          if (!(await wait(1500))) return;
+          for (let h = 0; h < INTERLUDE_HITS; h++) {
+            phase(2 + h);
+            punch();
+            if (!(await wait(480))) return;
+          }
+          phase(2 + INTERLUDE_HITS); // knockout
+          punch();
+          whoosh(1);
+          if (!(await wait(1100))) return;
+          phase(3 + INTERLUDE_HITS); // 2027
+          crash();
+          burst(true);
+          await next(3000);
+          break;
+        }
         case "voters":
           setStageLights(1.1);
           // Thanks speech and the parade of avatars, then a moment to look at them.
@@ -279,7 +321,8 @@ export default function Ceremony({
     [],
   );
 
-  const presenterMode = step.kind === "lobby" ? "hidden" : step.kind === "speech" ? "big" : "small";
+  const presenterMode =
+    step.kind === "lobby" || step.kind === "interlude" ? "hidden" : step.kind === "speech" ? "big" : "small";
 
   return (
     <div className="fixed inset-0 cursor-pointer select-none overflow-hidden" onClick={primary}>
@@ -299,7 +342,7 @@ export default function Ceremony({
         <Presenter ref={presenter} onSpeakingChange={onSpeaking} className="h-full drop-shadow-[0_0_80px_rgba(243,201,105,0.35)]" />
       </motion.div>
 
-      <div className="absolute inset-0 flex items-center justify-center px-8 lg:pl-[36vh]">
+      <div className={`absolute inset-0 flex items-center justify-center px-8 ${presenterMode === "hidden" ? "" : "lg:pl-[36vh]"}`}>
         <AnimatePresence mode="wait">
           <motion.div
             key={index}
@@ -310,6 +353,9 @@ export default function Ceremony({
             transition={{ duration: 0.5 }}
           >
             {step.kind === "lobby" && <Lobby />}
+            {step.kind === "interlude" && (
+              <Interlude phase={interlude.at === index ? interlude.phase : 0} analyser={musicAnalyser} />
+            )}
             {step.kind === "voters" && <Voters voters={voters} />}
             {step.kind === "award" && <AwardIntro result={step.result} index={step.index} total={results.length} />}
             {step.kind === "reveal" && <Reveal result={step.result} revealed={revealedAt === index} />}
