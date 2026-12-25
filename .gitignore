@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# original presenter photo (the site uses the lighter presenter.webp)
+/public/presenter.png
