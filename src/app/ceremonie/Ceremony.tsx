@@ -12,6 +12,7 @@ import { crash, drumroll, fanfare, firework, pauseSfx, punch, resumeSfx, whoosh 
 import Goat, { goatRanking, type GoatRanking } from "./Goat";
 import Interlude, { INTERLUDE_HITS } from "./Interlude";
 import Parade, { fireworkBurst, type ParadeStage } from "./Parade";
+import { RecordButton, RecorderPanel, useRecorder } from "./Recorder";
 import { SCRIPT, awardAudio, nameAudio } from "./script";
 
 type Step =
@@ -109,6 +110,10 @@ export default function Ceremony({
   // Bumped on every step change so a skipped step's async work stops early.
   const epoch = useRef(0);
   const step = steps[index];
+  // Optional video of the show, downloaded at the end.
+  const rec = useRecorder();
+  const { start: startRec, stop: stopRec, pause: pauseRec, resume: resumeRec } = rec;
+  const recording = rec.state.kind === "recording";
 
   const go = useCallback(
     (delta: number) => {
@@ -167,13 +172,15 @@ export default function Ceremony({
       presenter.current?.pause();
       pauseSfx();
       music.current?.pause();
+      pauseRec();
     } else {
       presenter.current?.unlock(); // no-op while a speech is paused
       presenter.current?.resume();
       resumeSfx();
       startMusic();
+      resumeRec();
     }
-  }, [startMusic]);
+  }, [startMusic, pauseRec, resumeRec]);
 
   // Space / click: lifts the curtain from the lobby (the gesture browsers need
   // before playing sound), then pauses and resumes.
@@ -380,9 +387,14 @@ export default function Ceremony({
     })();
   }, [step, index, go, voters.length, participants]);
 
-  // Remote control: Space pause / play, → skip, ← back, F fullscreen.
+  // Remote control: Space pause / play, → skip, ← back, F fullscreen, R record.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "r" && !e.repeat) {
+        if (recording) stopRec();
+        else void startRec();
+        return;
+      }
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
         if (!e.repeat) primary();
@@ -397,7 +409,7 @@ export default function Ceremony({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, primary]);
+  }, [go, primary, recording, startRec, stopRec]);
 
   useEffect(
     () => () => {
@@ -460,7 +472,7 @@ export default function Ceremony({
             exit={{ opacity: 0, scale: 1.04 }}
             transition={{ duration: 0.5 }}
           >
-            {step.kind === "lobby" && <Lobby />}
+            {step.kind === "lobby" && <Lobby record={<RecordButton state={rec.state} onStart={startRec} />} />}
             {step.kind === "interlude" && (
               <Interlude phase={interlude.at === index ? interlude.phase : 0} analyser={musicAnalyser} />
             )}
@@ -489,16 +501,21 @@ export default function Ceremony({
         )}
       </AnimatePresence>
 
-      <p className="pointer-events-none absolute bottom-3 right-4 text-xs text-white/25">
-        Étape {index} · Espace : pause · → : passer · ← : retour · F : plein écran
-      </p>
+      <RecorderPanel state={rec.state} showStop={step.kind === "finale"} onStop={stopRec} onDismiss={rec.dismiss} />
+
+      {/* Hidden while recording, to keep the video clean. */}
+      {!recording && (
+        <p className="pointer-events-none absolute bottom-3 right-4 text-xs text-white/25">
+          Étape {index} · Espace : pause · → : passer · ← : retour · F : plein écran · R : enregistrer
+        </p>
+      )}
     </div>
   );
 }
 
 /* ---------- Scenes ---------- */
 
-function Lobby() {
+function Lobby({ record }: { record: React.ReactNode }) {
   return (
     <div className="space-y-6">
       <p className="text-sm uppercase tracking-[0.6em] text-gold/80">Nouvel An 2026</p>
@@ -511,6 +528,7 @@ function Lobby() {
       >
         Appuie sur Espace pour lancer la cérémonie, elle se déroulera toute seule
       </motion.p>
+      <div className="pt-2">{record}</div>
     </div>
   );
 }
