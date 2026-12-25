@@ -1,4 +1,5 @@
-import { getAwards, getParticipant, getParticipants, getSetting, hasVoted } from "@/lib/data";
+import { getAwards, getMyVotes, getParticipant, getParticipants, getSetting } from "@/lib/data";
+import { ABSTAIN } from "@/lib/ballot";
 import { getSessionId } from "@/lib/session";
 import LoginPicker from "./LoginPicker";
 import Ballot from "./Ballot";
@@ -7,7 +8,7 @@ import PhotoUploader from "./PhotoUploader";
 
 export const metadata = { title: "Voter · FriendAwards 2026" };
 
-export default async function VotePage() {
+export default async function VotePage({ searchParams }: PageProps<"/vote">) {
   const sessionId = await getSessionId();
   const me = sessionId ? await getParticipant(sessionId) : null;
 
@@ -20,7 +21,22 @@ export default async function VotePage() {
     );
   }
 
-  const [voted, open] = await Promise.all([hasVoted(me.id), getSetting("voting_open", true)]);
+  const [myVotes, open, awards, participants, allowSelf, { modifier }] = await Promise.all([
+    getMyVotes(me.id),
+    getSetting("voting_open", true),
+    getAwards(),
+    getParticipants(),
+    getSetting("allow_self_vote", false),
+    searchParams,
+  ]);
+  const nominees = allowSelf ? participants : participants.filter((p) => p.id !== me.id);
+  // Keep only the votes that still fit the ballot (e.g. not a self-vote once that is forbidden).
+  const nomineeIds = new Set([...nominees.map((n) => n.id), ABSTAIN]);
+  const current = Object.fromEntries(
+    awards.filter((a) => nomineeIds.has(myVotes[a.id])).map((a) => [a.id, myVotes[a.id]]),
+  );
+  const voted = Object.keys(myVotes).length > 0;
+  const missing = awards.filter((a) => !current[a.id]);
 
   // Who is logged in, their photo and a clear way out, on every logged-in screen.
   const userBar = (
@@ -39,14 +55,6 @@ export default async function VotePage() {
     </div>
   );
 
-  if (voted) {
-    return (
-      <Shell title="Tu as déjà voté" subtitle={`Merci ${me.name}. Rendez-vous le 31 pour la cérémonie 🍾`}>
-        {userBar}
-      </Shell>
-    );
-  }
-
   if (!open) {
     return (
       <Shell title="Les votes sont fermés" subtitle="Trop tard ! Place au spectacle.">
@@ -55,17 +63,43 @@ export default async function VotePage() {
     );
   }
 
-  const [awards, participants, allowSelf] = await Promise.all([
-    getAwards(),
-    getParticipants(),
-    getSetting("allow_self_vote", false),
-  ]);
-  const nominees = allowSelf ? participants : participants.filter((p) => p.id !== me.id);
+  // Ballot complete: thank them, and let them change their mind while voting is open.
+  if (voted && missing.length === 0 && modifier === undefined) {
+    return (
+      <Shell title="Tu as déjà voté" subtitle={`Merci ${me.name}. Rendez-vous le 31 pour la cérémonie 🍾`}>
+        <a
+          href="/vote?modifier"
+          className="glass rounded-full px-6 py-3 font-bold text-gold transition hover:border-gold/60"
+        >
+          ✏️ Modifier mes votes
+        </a>
+        {userBar}
+      </Shell>
+    );
+  }
+
+  // Someone who voted before new awards were added starts on the first one they missed.
+  const firstMissing = awards.findIndex((a) => !current[a.id]);
+  const startStep = voted ? (firstMissing === -1 ? awards.length : firstMissing) : 0;
 
   return (
     <main className="flex flex-1 flex-col items-center px-4 py-10">
       <div className="mb-8">{userBar}</div>
-      <Ballot awards={awards} nominees={nominees} />
+      {voted && missing.length > 0 && (
+        <p className="glass mb-8 max-w-3xl rounded-2xl border-gold/50! px-5 py-3 text-center text-sm">
+          {missing.length === 1
+            ? "Un nouvel award est arrivé depuis ton vote : il te reste juste celui-là."
+            : `${missing.length} nouveaux awards sont arrivés depuis ton vote : il te reste juste ceux-là.`}{" "}
+          Tes anciens votes sont gardés et tu peux encore les changer.
+        </p>
+      )}
+      <Ballot
+        awards={awards}
+        nominees={nominees}
+        initialChoices={current}
+        startStep={startStep}
+        editing={voted}
+      />
     </main>
   );
 }

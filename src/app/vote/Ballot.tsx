@@ -1,26 +1,43 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import Avatar from "@/components/Avatar";
 import { VOICE, usePresenterVoice } from "@/components/SitePresenter";
 import type { Award, Participant } from "@/lib/data";
+import { ABSTAIN } from "@/lib/ballot";
 import { submitBallot } from "./actions";
 
-export default function Ballot({ awards, nominees }: { awards: Award[]; nominees: Participant[] }) {
-  const [step, setStep] = useState(0);
-  const [choices, setChoices] = useState<Record<string, string>>({});
+export default function Ballot({
+  awards,
+  nominees,
+  initialChoices = {},
+  startStep = 0,
+  editing = false,
+}: {
+  awards: Award[];
+  nominees: Participant[];
+  /** Votes already cast, to finish or change a ballot. */
+  initialChoices?: Record<string, string>;
+  startStep?: number;
+  /** They voted before: no opening speech again. */
+  editing?: boolean;
+}) {
+  const router = useRouter();
+  const [step, setStep] = useState(startStep);
+  const [choices, setChoices] = useState<Record<string, string>>(initialChoices);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const { say, unlock } = usePresenterVoice();
   const greeted = useRef(false);
 
-  // The presenter opens the vote as soon as the ballot appears.
+  // The presenter opens the vote as soon as the ballot appears (first time only).
   useEffect(() => {
-    if (greeted.current) return;
+    if (greeted.current || editing) return;
     greeted.current = true;
     say(VOICE.startVote);
-  }, [say]);
+  }, [say, editing]);
 
   if (awards.length === 0) {
     return <p className="text-white/70">Aucun award pour l&apos;instant.</p>;
@@ -28,7 +45,8 @@ export default function Ballot({ awards, nominees }: { awards: Award[]; nominees
 
   const isRecap = step === awards.length;
   const award = awards[step];
-  const nameOf = (id: string) => nominees.find((n) => n.id === id)?.name ?? "?";
+  const nameOf = (id: string) =>
+    id === ABSTAIN ? "Abstention" : (nominees.find((n) => n.id === id)?.name ?? "?");
 
   const choose = (nomineeId: string) => {
     setChoices((c) => ({ ...c, [award.id]: nomineeId }));
@@ -40,8 +58,9 @@ export default function Ballot({ awards, nominees }: { awards: Award[]; nominees
     setError(null);
     startTransition(async () => {
       const res = await submitBallot(choices);
-      if (!res.ok) setError(res.error);
-      else say(VOICE.endVote);
+      if (!res.ok) return setError(res.error);
+      say(VOICE.endVote);
+      router.replace("/vote");
     });
   };
 
@@ -96,6 +115,17 @@ export default function Ballot({ awards, nominees }: { awards: Award[]; nominees
               })}
             </ul>
 
+            {/* Not sure who deserves it: answer without giving anyone a point. */}
+            <button
+              onClick={() => choose(ABSTAIN)}
+              aria-pressed={choices[award.id] === ABSTAIN}
+              className={`glass mt-6 w-full rounded-2xl px-5 py-4 text-white/70 transition hover:border-white/40 hover:text-white ${
+                choices[award.id] === ABSTAIN ? "border-gold! text-gold!" : ""
+              }`}
+            >
+              🤷 Je ne sais pas, je m&apos;abstiens
+            </button>
+
             {step > 0 && (
               <button onClick={() => setStep(step - 1)} className="mt-8 text-sm text-white/50 hover:text-white">
                 ← Award précédent
@@ -110,7 +140,9 @@ export default function Ballot({ awards, nominees }: { awards: Award[]; nominees
             className="glass rounded-3xl p-8 text-center"
           >
             <h1 className="font-display text-3xl font-black text-foil sm:text-4xl">Ton bulletin</h1>
-            <p className="mt-2 text-sm text-white/60">Vérifie bien : une fois envoyé, impossible de revenir en arrière.</p>
+            <p className="mt-2 text-sm text-white/60">
+              Touche un nom pour le changer. Tu pourras encore modifier tes votes tant que les votes sont ouverts.
+            </p>
             <ul className="mt-8 divide-y divide-white/10 text-left">
               {awards.map((a, i) => (
                 <li key={a.id} className="flex items-center justify-between gap-4 py-3">
@@ -131,7 +163,7 @@ export default function Ballot({ awards, nominees }: { awards: Award[]; nominees
               disabled={pending || awards.some((a) => !choices[a.id])}
               className="mt-8 w-full rounded-full bg-gold py-4 text-lg font-bold text-black transition hover:bg-[#ffe08f] disabled:opacity-40"
             >
-              {pending ? "Envoi…" : "Envoyer mes votes 🏆"}
+              {pending ? "Envoi…" : editing ? "Enregistrer mes votes 🏆" : "Envoyer mes votes 🏆"}
             </button>
           </motion.section>
         )}

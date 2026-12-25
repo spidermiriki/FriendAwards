@@ -24,7 +24,8 @@ export async function getCeremonyData() {
   const results: AwardResult[] = awards.map((award) => {
     const counts = new Map<string, number>();
     for (const v of votes) {
-      if (v.award_id === award.id) counts.set(v.nominee_id, (counts.get(v.nominee_id) ?? 0) + 1);
+      // Abstentions (no nominee) give nobody a point.
+      if (v.award_id === award.id && v.nominee_id) counts.set(v.nominee_id, (counts.get(v.nominee_id) ?? 0) + 1);
     }
     const nominees = participants
       .map((p) => ({ ...p, votes: counts.get(p.id) ?? 0 }))
