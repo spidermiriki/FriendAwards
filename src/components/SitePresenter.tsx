@@ -1,6 +1,15 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import Presenter, { type PresenterHandle } from "./Presenter";
@@ -48,13 +57,20 @@ export default function SitePresenter({ children }: { children: React.ReactNode 
   const hidden = HIDDEN_ON.some((p) => pathname.startsWith(p));
   const presenter = useRef<PresenterHandle>(null);
   const [speaking, setSpeaking] = useState(false);
-  const [blocked, setBlocked] = useState<string | null>(null);
+  // Recording the browser refused to play, and the page it was for: the "tap to
+  // listen" bubble only shows on that page.
+  const [blockedOn, setBlockedOn] = useState<{ src: string; path: string } | null>(null);
+  const blocked = blockedOn?.path === pathname ? blockedOn.src : null;
+  const pathRef = useRef(pathname);
+  useEffect(() => {
+    pathRef.current = pathname;
+  }, [pathname]);
 
   const say = useCallback((src: string) => {
-    setBlocked(null);
+    setBlockedOn(null);
     presenter.current?.speak(src).catch((e: unknown) => {
       // NotAllowedError: autoplay refused, wait for a tap.
-      if (e instanceof DOMException && e.name === "NotAllowedError") setBlocked(src);
+      if (e instanceof DOMException && e.name === "NotAllowedError") setBlockedOn({ src, path: pathRef.current });
     });
   }, []);
 
@@ -77,11 +93,13 @@ export default function SitePresenter({ children }: { children: React.ReactNode 
             presenter.current?.unlock();
             say(blocked);
           }}
-          className={`pointer-events-auto absolute z-10 whitespace-nowrap rounded-2xl bg-gold px-4 py-2 text-sm font-bold text-black shadow-lg ${
-            desktop ? "bottom-[calc(100%+0.5rem)] left-3 rounded-bl-none" : "bottom-2 left-1/2 -translate-x-1/2"
+          className={`pointer-events-auto z-10 rounded-2xl bg-gold px-4 py-2 text-sm font-bold text-black shadow-lg ${
+            desktop
+              ? "absolute bottom-[calc(100%+0.5rem)] left-3 whitespace-nowrap rounded-bl-none"
+              : "max-w-[11rem] self-center rounded-tl-none text-left leading-snug"
           }`}
         >
-          🔊 Clique pour m&apos;écouter
+          🔊 {desktop ? "Clique" : "Touche ici"} pour m&apos;écouter
         </motion.button>
       )}
     </AnimatePresence>
@@ -91,7 +109,7 @@ export default function SitePresenter({ children }: { children: React.ReactNode 
     <Presenter
       ref={presenter}
       onSpeakingChange={setSpeaking}
-      className="h-full drop-shadow-[0_0_40px_rgba(243,201,105,0.35)]"
+      className={`h-full ${desktop ? "drop-shadow-[0_0_40px_rgba(243,201,105,0.35)]" : ""}`}
     />
   );
 
@@ -109,18 +127,32 @@ export default function SitePresenter({ children }: { children: React.ReactNode 
                 ? "min(36vh, 22.5rem)"
                 : "min(26vh, 16rem)"
               : speaking
-                ? "26vh"
-                : "17vh",
+                ? "9.5rem"
+                : "5.5rem",
           }}
           transition={{ type: "spring", stiffness: 120, damping: 18 }}
           className={
             desktop
               ? "pointer-events-none fixed bottom-0 left-0 z-30"
-              : "pointer-events-none sticky top-0 z-30 flex shrink-0 justify-center overflow-hidden bg-gradient-to-b from-black via-black/85 to-transparent"
+              : "pointer-events-none sticky top-0 z-30 flex shrink-0 items-end gap-4 border-b border-gold/20 bg-black/85 px-4 backdrop-blur-md"
           }
         >
-          {/* Mobile: twice the band's height, so only the head and shoulders show. */}
-          <div className={desktop ? "h-full" : "h-[200%]"}>{puppet}</div>
+          {desktop ? (
+            <div className="h-full">{puppet}</div>
+          ) : (
+            // Head and shoulders, the chest fading out instead of a hard cut.
+            <div className="h-full shrink-0 overflow-hidden [mask-image:linear-gradient(to_bottom,black_72%,transparent)]">
+              <div className="h-[175%]">{puppet}</div>
+            </div>
+          )}
+          {!desktop && !blocked && (
+            <div className="self-center">
+              <p className="font-display text-xl font-black leading-tight text-foil">FriendAwards</p>
+              <p className="text-[11px] uppercase tracking-[0.25em] text-white/55">
+                {speaking ? "🎙️ en direct" : "présenté par Homero"}
+              </p>
+            </div>
+          )}
           {bubble}
         </motion.div>
         {children}
