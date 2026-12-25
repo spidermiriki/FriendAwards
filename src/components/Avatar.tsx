@@ -25,14 +25,17 @@ export default function Avatar({
   name,
   photoUrl,
   size = 72,
+  fill = false,
 }: {
   name: string;
   photoUrl?: string | null;
   /** Width in pixels; the height is 4/3 of it. */
   size?: number;
+  /** Fills its parent (a 3:4 box) instead of using `size`. */
+  fill?: boolean;
 }) {
-  const width = size;
-  const height = Math.round((size * 4) / 3);
+  const width = fill ? "100%" : size;
+  const height = fill ? "100%" : Math.round((size * 4) / 3);
 
   if (photoUrl) {
     return (
@@ -40,8 +43,8 @@ export default function Avatar({
         <img
           src={photoUrl}
           alt=""
-          width={width}
-          height={height}
+          width={fill ? undefined : size}
+          height={fill ? undefined : Math.round((size * 4) / 3)}
           className="h-full w-full rounded-xl object-contain object-bottom drop-shadow-[0_0_14px_rgba(243,201,105,0.35)]"
         />
       </span>

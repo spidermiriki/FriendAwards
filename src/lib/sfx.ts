@@ -118,6 +118,36 @@ export function punch() {
   slap.start(at, Math.random(), 0.1);
 }
 
+/** Firework: a soft boom then a short crackle. */
+export function firework() {
+  const { ctx, noise } = audio();
+  const at = ctx.currentTime + 0.01;
+  const boom = ctx.createBufferSource();
+  boom.buffer = noise;
+  const low = ctx.createBiquadFilter();
+  low.type = "lowpass";
+  low.frequency.value = 400;
+  const boomEnv = ctx.createGain();
+  boomEnv.gain.setValueAtTime(0.5, at);
+  boomEnv.gain.exponentialRampToValueAtTime(0.001, at + 0.5);
+  boom.connect(low).connect(boomEnv).connect(ctx.destination);
+  boom.start(at, Math.random(), 0.55);
+
+  for (let i = 0; i < 10; i++) {
+    const t = at + 0.15 + Math.random() * 0.6;
+    const spark = ctx.createBufferSource();
+    spark.buffer = noise;
+    const high = ctx.createBiquadFilter();
+    high.type = "highpass";
+    high.frequency.value = 3000;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.12, t);
+    env.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    spark.connect(high).connect(env).connect(ctx.destination);
+    spark.start(t, Math.random(), 0.05);
+  }
+}
+
 /** Rising swoosh, for something flying across the screen. */
 export function whoosh(seconds = 0.6) {
   const { ctx, noise } = audio();

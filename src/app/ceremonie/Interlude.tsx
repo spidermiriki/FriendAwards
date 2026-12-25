@@ -18,10 +18,11 @@ const LANDED = KO + 1;
 const TITLE = "FriendAwards";
 const HIT_WORDS = ["PAF !", "BAM !", "POW !", "BOUM !", "K.O. !"];
 
-export default function Interlude({ phase, analyser }: { phase: number; analyser: RefObject<AnalyserNode | null> }) {
-  const root = useRef<HTMLDivElement>(null);
-
-  // Beat follower: bass energy of the music -> --beat (0..1), also pulses the lights.
+/**
+ * Beat follower: bass energy of the music -> CSS variable --beat (0..1) on `root`,
+ * also pulses the stage lights. Falls back to a 120 bpm pulse without an analyser.
+ */
+export function useMusicBeat(root: RefObject<HTMLElement | null>, analyser: RefObject<AnalyserNode | null>) {
   useEffect(() => {
     let frame = 0;
     let beat = 0;
@@ -50,7 +51,12 @@ export default function Interlude({ phase, analyser }: { phase: number; analyser
     };
     tick();
     return () => cancelAnimationFrame(frame);
-  }, [analyser]);
+  }, [root, analyser]);
+}
+
+export default function Interlude({ phase, analyser }: { phase: number; analyser: RefObject<AnalyserNode | null> }) {
+  const root = useRef<HTMLDivElement>(null);
+  useMusicBeat(root, analyser);
 
   const hit = phase >= 2 && phase <= KO ? phase - 2 : -1;
   const sevenAttacks = hit >= 0 && hit % 2 === 0;
