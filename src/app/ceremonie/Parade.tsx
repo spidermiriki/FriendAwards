@@ -100,6 +100,7 @@ export default function Parade({
             <Dancer
               person={person}
               dancing={stage === "dance"}
+              bared={stage === "dance" || stage === "exit"}
               move={specialMoves[person.name]}
               style={who % DANCES.length}
             />
@@ -143,11 +144,14 @@ function Spotlight() {
 function Dancer({
   person,
   dancing,
+  bared,
   move,
   style,
 }: {
   person: Participant;
   dancing: boolean;
+  /** Twerk: the jeans are on (from the start of the dance until they are gone). */
+  bared: boolean;
   move?: DanceMove;
   style: number;
 }) {
@@ -155,21 +159,34 @@ function Dancer({
   const box = "relative h-[56vh] w-[42vh]";
 
   if (move === "twerk") {
-    // The photo on top, leaning and bobbing; cartoon jeans (seen from behind)
-    // underneath, shaking fast. Shown from the start so the walk-in is funny too.
+    // Walks in like everyone else; when the dance starts, a big cartoon behind in
+    // jeans pops up in front of the photo and twerks, hiding most of it: only
+    // the top of the head still shows. It stays on while walking off.
     return (
-      <div className={`${box} flex flex-col items-center justify-end`}>
+      <div className={box}>
         <motion.div
-          className="relative z-10 h-[38vh] w-[28.5vh]"
+          className="h-full w-full"
           style={{ transformOrigin: "50% 100%" }}
-          animate={dancing ? { rotate: [-8, -4, -8], y: ["0%", "3%", "0%"] } : { rotate: 0, y: "0%" }}
+          animate={dancing ? { y: ["0%", "2%", "0%"] } : { y: "0%" }}
           transition={dancing ? { duration: 0.32, repeat: Infinity } : { duration: 0.3 }}
         >
           {figure}
         </motion.div>
-        <div className="-mt-[2vh] h-[20vh] w-[25vh]">
-          <Pants shaking={dancing} />
-        </div>
+        <AnimatePresence>
+          {bared && (
+            <motion.div
+              key="pants"
+              className="absolute bottom-0 left-1/2 z-10 h-[42vh] w-[52vh]"
+              style={{ x: "-50%", transformOrigin: "50% 100%" }}
+              initial={{ scale: 0, y: "30%" }}
+              animate={{ scale: 1, y: "0%" }}
+              exit={{ scale: 0 }}
+              transition={{ type: "spring", stiffness: 260, damping: 13 }}
+            >
+              <Pants shaking={dancing} />
+            </motion.div>
+          )}
+        </AnimatePresence>
         {dancing && <Peaches />}
       </div>
     );
