@@ -123,7 +123,7 @@ export default function Interlude({ phase, analyser }: { phase: number; analyser
             className={`absolute bottom-0 left-0 ${
               phase >= LANDED
                 ? "text-foil"
-                : "bg-linear-to-b from-orange-200 via-orange-500 to-red-600 bg-clip-text text-transparent drop-shadow-[0_0_30px_rgba(255,90,40,0.75)]"
+                : "bg-linear-to-b from-orange-200 via-orange-500 to-red-600 bg-clip-text text-transparent"
             }`}
             initial={{ x: "5em", opacity: 0 }}
             animate={seven}
