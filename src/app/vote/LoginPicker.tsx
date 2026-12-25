@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import Avatar from "@/components/Avatar";
+import { usePresenterVoice } from "@/components/SitePresenter";
 import type { Participant } from "@/lib/data";
 import { login } from "./actions";
 
@@ -11,10 +12,12 @@ export default function LoginPicker({ participants }: { participants: Participan
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const { unlock } = usePresenterVoice();
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected) return;
+    unlock(); // this tap lets the presenter speak once the ballot appears
     setError(null);
     startTransition(async () => {
       const res = await login(selected.id, pin);

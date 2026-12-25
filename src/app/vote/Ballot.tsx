@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import Avatar from "@/components/Avatar";
+import { VOICE, usePresenterVoice } from "@/components/SitePresenter";
 import type { Award, Participant } from "@/lib/data";
 import { submitBallot } from "./actions";
 
@@ -11,6 +12,15 @@ export default function Ballot({ awards, nominees }: { awards: Award[]; nominees
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const { say, unlock } = usePresenterVoice();
+  const greeted = useRef(false);
+
+  // The presenter opens the vote as soon as the ballot appears.
+  useEffect(() => {
+    if (greeted.current) return;
+    greeted.current = true;
+    say(VOICE.startVote);
+  }, [say]);
 
   if (awards.length === 0) {
     return <p className="text-white/70">Aucun award pour l&apos;instant.</p>;
@@ -26,10 +36,12 @@ export default function Ballot({ awards, nominees }: { awards: Award[]; nominees
   };
 
   const submit = () => {
+    unlock();
     setError(null);
     startTransition(async () => {
       const res = await submitBallot(choices);
       if (!res.ok) setError(res.error);
+      else say(VOICE.endVote);
     });
   };
 

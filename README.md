@@ -41,6 +41,8 @@ Depuis la régie : **Lancer la cérémonie 🎬** (ou `/ceremonie`). À projeter
 - `?etape=N` pour reprendre à une étape après un rafraîchissement (le numéro est affiché en bas à droite)
 - **Répétition** sans base de données, avec de faux résultats : `/ceremonie/demo`
 
+Sur le site de vote, le présentateur est toujours à l'écran (colonne à gauche sur ordinateur, bandeau en haut sur mobile) : il dit `commence-vote` quand un votant arrive sur son bulletin et `fin-vote` quand il envoie ses votes.
+
 Déroulé : intro → les votants défilent → pour chaque award, les nommés puis le roulement de tambour et le gagnant → final « Bonne année 2027 ».
 L'ordre des sons se change dans [src/app/ceremonie/script.ts](src/app/ceremonie/script.ts).
 

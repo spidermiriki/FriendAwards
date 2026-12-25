@@ -4,22 +4,25 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 
 
 /**
  * Cut-out puppet presenter: the photo is split at the lips and the top of the head
- * lifts with the loudness of the audio, like a paper cut-out cartoon.
+ * lifts with the loudness of the audio, like a paper cut-out cartoon: no mouth
+ * interior, the gap just shows whatever is behind.
  *
  * Geometry is in % of the photo (public/presenter.png is 1525 x 2047):
  *  - lips seam at y = 835 px
- *  - face spans x = 480..1085 px at that height
  */
 const PHOTO = "/presenter.webp";
 const ASPECT = 1525 / 2047;
 const CUT = (835 / 2047) * 100;
-const MOUTH_LEFT = (480 / 1525) * 100;
-const MOUTH_WIDTH = ((1085 - 480) / 1525) * 100;
 const MAX_OPEN = (110 / 2047) * 100;
 
 export type PresenterHandle = {
-  /** Plays an audio file and animates the mouth; resolves when it ends. */
+  /** Plays an audio file and animates the mouth; resolves when it ends or is stopped. */
   speak: (src: string) => Promise<void>;
+  /**
+   * Call inside a click/keypress handler: lets later speak() calls play without a
+   * gesture (Safari / iPhone block audio that does not start from a tap).
+   */
+  unlock: () => void;
   /** Drives the mouth live from the microphone. Returns a stop function. */
   listenToMicrophone: () => Promise<() => void>;
   stop: () => void;
@@ -29,21 +32,54 @@ type Props = {
   className?: string;
   /** Freezes the mouth at an opening between 0 and 1 (for previews and tests). */
   forceOpen?: number;
+  /** Told when an audio starts and stops playing. */
+  onSpeakingChange?: (speaking: boolean) => void;
 };
 
-const Presenter = forwardRef<PresenterHandle, Props>(function Presenter({ className, forceOpen }, ref) {
+/** 0.1 s of silence, used to unlock the audio element during a gesture. */
+function silentWav() {
+  const rate = 8000;
+  const samples = rate / 10;
+  const buf = new ArrayBuffer(44 + samples);
+  const v = new DataView(buf);
+  const str = (o: number, t: string) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF");
+  v.setUint32(4, 36 + samples, true);
+  str(8, "WAVEfmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, 1, true); // mono
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate, true);
+  v.setUint16(32, 1, true);
+  v.setUint16(34, 8, true); // 8-bit
+  str(36, "data");
+  v.setUint32(40, samples, true);
+  for (let i = 0; i < samples; i++) v.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+}
+
+const Presenter = forwardRef<PresenterHandle, Props>(function Presenter(
+  { className, forceOpen, onSpeakingChange },
+  ref,
+) {
   const rootRef = useRef<HTMLDivElement>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  // One audio element for the whole life of the component: once unlocked by a
+  // gesture, iOS lets it play any later source.
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const pendingRef = useRef<(() => void) | null>(null);
   const micRef = useRef<MediaStream | null>(null);
   const forceRef = useRef(forceOpen);
+  const speakingRef = useRef(onSpeakingChange);
 
   useEffect(() => {
     forceRef.current = forceOpen;
-  }, [forceOpen]);
+    speakingRef.current = onSpeakingChange;
+  }, [forceOpen, onSpeakingChange]);
 
-  const ensureAnalyser = useCallback(() => {
+  const ensureAudio = useCallback(() => {
     if (!ctxRef.current) {
       const ctx = new AudioContext();
       const analyser = ctx.createAnalyser();
@@ -52,8 +88,18 @@ const Presenter = forwardRef<PresenterHandle, Props>(function Presenter({ classN
       ctxRef.current = ctx;
       analyserRef.current = analyser;
     }
-    void ctxRef.current.resume();
-    return { ctx: ctxRef.current, analyser: analyserRef.current! };
+    const ctx = ctxRef.current;
+    const analyser = analyserRef.current!;
+    if (!audioRef.current) {
+      const audio = new Audio();
+      audio.preload = "auto";
+      audio.setAttribute("playsinline", "");
+      ctx.createMediaElementSource(audio).connect(analyser);
+      audioRef.current = audio;
+    }
+    analyser.connect(ctx.destination);
+    void ctx.resume();
+    return { ctx, analyser, audio: audioRef.current };
   }, []);
 
   // Animation loop: loudness -> mouth opening, written to a CSS variable (no re-render).
@@ -84,37 +130,57 @@ const Presenter = forwardRef<PresenterHandle, Props>(function Presenter({ classN
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  const finish = useCallback(() => {
+    const resolve = pendingRef.current;
+    pendingRef.current = null;
+    if (resolve) {
+      speakingRef.current?.(false);
+      resolve();
+    }
+  }, []);
+
   const stop = useCallback(() => {
     audioRef.current?.pause();
-    audioRef.current = null;
+    finish();
     micRef.current?.getTracks().forEach((t) => t.stop());
     micRef.current = null;
-  }, []);
+  }, [finish]);
 
   useImperativeHandle(
     ref,
     () => ({
       speak(src) {
         stop();
-        const { ctx, analyser } = ensureAnalyser();
-        const audio = new Audio(src);
-        audio.crossOrigin = "anonymous";
-        audioRef.current = audio;
-        const source = ctx.createMediaElementSource(audio);
-        source.connect(analyser);
-        analyser.connect(ctx.destination);
+        const { audio } = ensureAudio();
         return new Promise<void>((resolve, reject) => {
-          audio.onended = () => {
-            source.disconnect();
-            resolve();
+          pendingRef.current = resolve;
+          audio.onended = finish;
+          audio.onerror = () => {
+            pendingRef.current = null;
+            speakingRef.current?.(false);
+            reject(new Error(`Impossible de lire ${src}`));
           };
-          audio.onerror = () => reject(new Error(`Impossible de lire ${src}`));
-          audio.play().catch(reject);
+          audio.src = src;
+          audio
+            .play()
+            .then(() => speakingRef.current?.(true))
+            .catch((e) => {
+              pendingRef.current = null;
+              reject(e);
+            });
         });
+      },
+      unlock() {
+        const { audio } = ensureAudio();
+        if (pendingRef.current) return; // already talking
+        audio.onended = null;
+        audio.onerror = null;
+        audio.src = silentWav();
+        audio.play().catch(() => {});
       },
       async listenToMicrophone() {
         stop();
-        const { ctx, analyser } = ensureAnalyser();
+        const { ctx, analyser } = ensureAudio();
         analyser.disconnect(); // never play the mic back through the speakers (feedback)
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         micRef.current = stream;
@@ -127,13 +193,19 @@ const Presenter = forwardRef<PresenterHandle, Props>(function Presenter({ classN
       },
       stop,
     }),
-    [ensureAnalyser, stop],
+    [ensureAudio, finish, stop],
   );
 
-  useEffect(() => () => {
-    stop();
-    void ctxRef.current?.close();
-  }, [stop]);
+  useEffect(
+    () => () => {
+      stop();
+      void ctxRef.current?.close();
+      ctxRef.current = null;
+      analyserRef.current = null;
+      audioRef.current = null;
+    },
+    [stop],
+  );
 
   const layer = "absolute inset-0 h-full w-full select-none bg-contain bg-no-repeat";
 
@@ -143,20 +215,6 @@ const Presenter = forwardRef<PresenterHandle, Props>(function Presenter({ classN
       className={`relative ${className ?? ""}`}
       style={{ aspectRatio: ASPECT, ["--open" as string]: 0 }}
     >
-      {/* Inside of the mouth, revealed when the head lifts. */}
-      <div
-        aria-hidden
-        className="absolute overflow-hidden rounded-[30%/50%] bg-[#2a040a]"
-        style={{
-          left: `${MOUTH_LEFT}%`,
-          width: `${MOUTH_WIDTH}%`,
-          top: `calc(${CUT}% - var(--open) * ${MAX_OPEN}% - 1%)`,
-          height: `calc(var(--open) * ${MAX_OPEN}% + 1.5%)`,
-        }}
-      >
-        <div className="absolute bottom-0 left-1/2 h-[70%] w-[45%] -translate-x-1/2 translate-y-1/3 rounded-[50%] bg-[#9a2a3f]" />
-      </div>
-
       {/* Jaw and body: stays still. */}
       <div
         aria-hidden
