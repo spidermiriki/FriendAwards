@@ -5,6 +5,8 @@
 export const SCRIPT = {
   /** Played one after the other right after the start. */
   opening: ["/audio/intro-debut.mp3", "/audio/intro-fin.mp3"],
+  /** The dancing "FriendAwards 2026 -> 2027" interlude comes after this many opening recordings (0: none). */
+  interludeAfter: 1,
   /** Played after the parade of voters, just before the first award. */
   beforeAwards: [] as string[],
   /** Played after the last award, before the final screen. */
