@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./supabase";
+import { ABSTAIN } from "./ballot";
 
 export type Participant = { id: string; name: string; photo_url: string | null };
 export type Award = { id: string; title: string; description: string | null; position: number };
@@ -22,16 +23,15 @@ export async function getAwards(): Promise<Award[]> {
   return data;
 }
 
-export async function hasVoted(voterId: string): Promise<boolean> {
-  const { count, error } = await db()
-    .from("votes")
-    .select("id", { count: "exact", head: true })
-    .eq("voter_id", voterId);
+/** Someone's current ballot: awardId -> nomineeId or ABSTAIN (empty if they have not voted yet). */
+export async function getMyVotes(voterId: string): Promise<Record<string, string>> {
+  const { data, error } = await db().from("votes").select("award_id, nominee_id").eq("voter_id", voterId);
   if (error) throw error;
-  return (count ?? 0) > 0;
+  return Object.fromEntries(data.map((v) => [v.award_id, v.nominee_id ?? ABSTAIN]));
 }
 
-export type VoteRow = { voter_id: string; award_id: string; nominee_id: string };
+/** nominee_id is null when the voter abstained on that award. */
+export type VoteRow = { voter_id: string; award_id: string; nominee_id: string | null };
 
 export async function getAllVotes(): Promise<VoteRow[]> {
   const { data, error } = await db().from("votes").select("voter_id, award_id, nominee_id");

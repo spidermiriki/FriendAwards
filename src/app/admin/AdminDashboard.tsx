@@ -18,7 +18,8 @@ import {
 } from "./actions";
 
 export type Tally = { awardId: string; rows: { name: string; count: number }[] };
-type Row = Participant & { voted: boolean };
+/** votes: how many awards they voted on (fewer than the awards = incomplete ballot). */
+type Row = Participant & { votes: number };
 
 export default function AdminDashboard({
   participants,
@@ -52,7 +53,7 @@ export default function AdminDashboard({
     });
   };
 
-  const votedCount = participants.filter((p) => p.voted).length;
+  const votedCount = participants.filter((p) => p.votes > 0).length;
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-8 px-4 py-10">
@@ -142,13 +143,17 @@ export default function AdminDashboard({
               <span className="font-bold">{p.name}</span>
               <span
                 className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                  p.voted ? "bg-emerald-400/15 text-emerald-300" : "bg-white/10 text-white/50"
+                  p.votes >= awards.length
+                    ? "bg-emerald-400/15 text-emerald-300"
+                    : p.votes > 0
+                      ? "bg-amber-400/15 text-amber-300"
+                      : "bg-white/10 text-white/50"
                 }`}
               >
-                {p.voted ? "A voté" : "En attente"}
+                {p.votes >= awards.length ? "A voté" : p.votes > 0 ? `Incomplet ${p.votes}/${awards.length}` : "En attente"}
               </span>
               <div className="ml-auto flex flex-wrap gap-1">
-                {p.voted && (
+                {p.votes > 0 && (
                   <SmallButton
                     disabled={pending}
                     onClick={() =>

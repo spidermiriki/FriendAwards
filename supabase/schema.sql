@@ -26,11 +26,14 @@ create table if not exists votes (
   id uuid primary key default gen_random_uuid(),
   voter_id uuid not null references participants(id) on delete cascade,
   award_id uuid not null references awards(id) on delete cascade,
-  nominee_id uuid not null references participants(id) on delete cascade,
+  -- null = the voter abstained on this award (answered, but no point for anyone).
+  nominee_id uuid references participants(id) on delete cascade,
   created_at timestamptz not null default now(),
-  -- One vote per person per award: a second ballot is impossible.
+  -- One vote per person per award: sending the ballot again replaces it.
   unique (voter_id, award_id)
 );
+-- Databases created before abstentions existed.
+alter table votes alter column nominee_id drop not null;
 
 create table if not exists settings (
   key text primary key,

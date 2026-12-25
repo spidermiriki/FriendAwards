@@ -16,12 +16,14 @@ export default async function AdminPage() {
     getSetting("allow_self_vote", false),
   ]);
 
-  const voters = new Set(votes.map((v) => v.voter_id));
+  // Votes per person, to spot ballots cast before the latest awards were added.
+  const voteCount = new Map<string, number>();
+  for (const v of votes) voteCount.set(v.voter_id, (voteCount.get(v.voter_id) ?? 0) + 1);
 
   // Results per award, most votes first.
   const tallies: Tally[] = awards.map((award) => {
     const counts = new Map<string, number>();
-    for (const v of votes) if (v.award_id === award.id) counts.set(v.nominee_id, (counts.get(v.nominee_id) ?? 0) + 1);
+    for (const v of votes) if (v.award_id === award.id && v.nominee_id) counts.set(v.nominee_id, (counts.get(v.nominee_id) ?? 0) + 1);
     return {
       awardId: award.id,
       rows: [...counts.entries()]
@@ -32,7 +34,7 @@ export default async function AdminPage() {
 
   return (
     <AdminDashboard
-      participants={participants.map((p) => ({ ...p, voted: voters.has(p.id) }))}
+      participants={participants.map((p) => ({ ...p, votes: voteCount.get(p.id) ?? 0 }))}
       awards={awards}
       tallies={tallies}
       settings={{ votingOpen, allowSelfVote }}
