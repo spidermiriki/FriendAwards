@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-gold: #f3c969;
+  --color-gold-deep: #b8862b;
+  --color-ink: #050505;
+  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: #000;
+  color: #f5f1e8;
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+
+/* Gold foil text for titles. */
+.text-foil {
+  background: linear-gradient(100deg, #b8862b 0%, #f9e29c 30%, #f3c969 50%, #fff4cf 62%, #b8862b 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: foil 6s linear infinite;
+}
+
+@keyframes foil {
+  to {
+    background-position: 200% center;
+  }
+}
+
+/* Frosted glass card that lets the stage lights through. */
+.glass {
+  background: rgba(10, 10, 10, 0.55);
+  border: 1px solid rgba(243, 201, 105, 0.18);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-foil {
+    animation: none;
+  }
+}
