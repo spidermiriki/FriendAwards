@@ -25,15 +25,6 @@ const TYPES = [
   "video/webm",
 ];
 
-function download(url: string, name: string) {
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-}
-
 export function useRecorder() {
   const [state, setState] = useState<RecorderState>({ kind: "idle" });
   const recorder = useRef<MediaRecorder | null>(null);
@@ -78,9 +69,8 @@ export function useRecorder() {
       const two = (n: number) => String(n).padStart(2, "0");
       const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}h${two(d.getMinutes())}`;
       const name = `FriendAwards-ceremonie-${stamp}.${type.includes("mp4") ? "mp4" : "webm"}`;
-      const url = URL.createObjectURL(blob);
-      download(url, name);
-      setState({ kind: "done", url, name, size: blob.size });
+      // No automatic download: the button shows up at the end of the show.
+      setState({ kind: "done", url: URL.createObjectURL(blob), name, size: blob.size });
     };
     // Sharing stopped from the browser's own bar: keep what was recorded.
     stream.getVideoTracks()[0]?.addEventListener("ended", () => r.state !== "inactive" && r.stop());
@@ -114,8 +104,8 @@ export function RecordButton({ state, onStart }: { state: RecorderState; onStart
   if (state.kind === "recording") {
     return (
       <p className="flex items-center justify-center gap-2 text-sm text-rose-300" onClick={stopClick}>
-        <span className="size-2.5 animate-pulse rounded-full bg-rose-500" />
-        Enregistrement en cours{state.withSound ? "" : " (sans le son !)"} · R pour arrêter
+        ✓ La cérémonie sera filmée{state.withSound ? "" : " (mais sans le son !)"} : la vidéo sera à télécharger à la
+        fin
       </p>
     );
   }
@@ -133,64 +123,39 @@ export function RecordButton({ state, onStart }: { state: RecorderState; onStart
   );
 }
 
-/** End of the show: stop button while recording, then the download. */
-export function RecorderPanel({
-  state,
-  showStop,
-  onStop,
-  onDismiss,
-}: {
-  state: RecorderState;
-  showStop: boolean;
-  onStop: () => void;
-  onDismiss: () => void;
-}) {
+/**
+ * Nothing while recording. Once the video has stopped (end of the show, or R),
+ * the download button: it is never in the video itself.
+ */
+export function RecorderPanel({ state, onDismiss }: { state: RecorderState; onDismiss: () => void }) {
   const mb = state.kind === "done" ? Math.max(1, Math.round(state.size / 1e6)) : 0;
   return (
     <AnimatePresence>
-      {state.kind === "recording" && showStop && (
-        <motion.button
-          key="stop"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0 }}
-          transition={{ delay: 8 }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onStop();
-          }}
-          className="glass absolute right-4 top-4 z-50 rounded-full px-5 py-2.5 text-sm hover:border-rose-400/60"
-        >
-          ⏹ Arrêter l&apos;enregistrement
-        </motion.button>
-      )}
       {(state.kind === "done" || state.kind === "error") && (
         <motion.div
           key="done"
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
           onClick={stopClick}
-          className="glass absolute right-4 top-4 z-50 flex max-w-sm flex-col gap-3 rounded-2xl p-5 text-sm"
+          className="glass absolute bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full py-2.5 pl-6 pr-2.5 text-sm"
         >
           {state.kind === "done" ? (
             <>
-              <p>
-                🎬 Vidéo prête ({mb} Mo). Le téléchargement a démarré, sinon :
-              </p>
+              <span>🎬 La vidéo de la cérémonie est prête ({mb} Mo)</span>
               <a
                 href={state.url}
                 download={state.name}
-                className="rounded-full bg-gold px-4 py-2 text-center font-bold text-black hover:bg-[#ffe08f]"
+                className="rounded-full bg-gold px-5 py-2.5 font-bold text-black hover:bg-[#ffe08f]"
               >
                 Télécharger la vidéo
               </a>
             </>
           ) : (
-            <p className="text-rose-300">{state.message}</p>
+            <span className="text-rose-300">{state.message}</span>
           )}
-          <button onClick={onDismiss} className="text-white/50 hover:text-white">
-            Fermer
+          <button onClick={onDismiss} aria-label="Fermer" className="px-2 text-white/50 hover:text-white">
+            ✕
           </button>
         </motion.div>
       )}

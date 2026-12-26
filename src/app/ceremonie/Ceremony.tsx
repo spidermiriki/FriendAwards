@@ -26,6 +26,9 @@ type Step =
   | { kind: "goat"; ranking: GoatRanking }
   | { kind: "finale" };
 
+/** How long the video keeps running on the final screen before it stops. */
+const FINALE_RECORD_MS = 20000;
+
 /** Optional recording said when the GOAT of the year comes up. */
 const GOAT_AUDIO = "/audio/goat.mp3";
 
@@ -188,6 +191,8 @@ export default function Ceremony({
     if (steps[index].kind === "lobby" && !pausedRef.current) {
       presenter.current?.unlock();
       startMusic();
+      // Full screen for the show: also hides the browser's own bars ("this tab is shared"…).
+      if (!document.fullscreenElement) void document.documentElement.requestFullscreen().catch(() => {});
       go(1);
     } else togglePause();
   }, [steps, index, go, togglePause, startMusic]);
@@ -381,11 +386,13 @@ export default function Ceremony({
           burst(true);
           const id = setInterval(() => (alive() ? !pausedRef.current && burst() : clearInterval(id)), 2500);
           setTimeout(() => clearInterval(id), 15000);
+          // The video ends on the celebration, then its download button shows up.
+          if (await wait(FINALE_RECORD_MS)) stopRec();
           break;
         }
       }
     })();
-  }, [step, index, go, voters.length, participants]);
+  }, [step, index, go, voters.length, participants, stopRec]);
 
   // Remote control: Space pause / play, → skip, ← back, F fullscreen, R record.
   useEffect(() => {
@@ -501,10 +508,10 @@ export default function Ceremony({
         )}
       </AnimatePresence>
 
-      <RecorderPanel state={rec.state} showStop={step.kind === "finale"} onStop={stopRec} onDismiss={rec.dismiss} />
+      <RecorderPanel state={rec.state} onDismiss={rec.dismiss} />
 
-      {/* Hidden while recording, to keep the video clean. */}
-      {!recording && (
+      {/* Nothing but the show on screen: the controls are listed in the lobby and on pause only. */}
+      {(step.kind === "lobby" || paused) && !recording && (
         <p className="pointer-events-none absolute bottom-3 right-4 text-xs text-white/25">
           Étape {index} · Espace : pause · → : passer · ← : retour · F : plein écran · R : enregistrer
         </p>
@@ -676,24 +683,30 @@ function Finale({ results }: { results: AwardResult[] }) {
   return (
     <div>
       <motion.h2
-        className="font-display text-6xl font-black text-foil sm:text-8xl"
+        className="font-display font-black text-foil"
+        style={{ fontSize: "min(9vh, 6rem)" }}
         initial={{ scale: 0.5, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: "spring", stiffness: 90, damping: 12 }}
       >
         Bonne année 2027 !
       </motion.h2>
-      <ul className="mx-auto mt-12 max-w-2xl divide-y divide-white/10 text-left">
+      {/* Two columns sized on the screen height, so every award fits (28 and more). */}
+      <ul
+        className="mx-auto mt-[3vh] grid grid-cols-2 gap-x-10 text-left"
+        style={{ fontSize: `min(${results.length > 16 ? 1.9 : 2.4}vh, 1.1rem)` }}
+      >
         {results.map((r, i) => (
           <motion.li
             key={r.id}
-            className="flex items-center justify-between gap-6 py-3"
+            className="flex items-center justify-between gap-4 border-b border-white/10 py-[0.6vh]"
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.8 + i * 0.15 }}
+            transition={{ delay: 0.8 + i * 0.12 }}
           >
-            <span className="text-lg text-white/75">{r.title}</span>
-            <span className="font-display text-xl font-bold text-gold">
+            <span className="min-w-0 flex-1 text-white/75">{r.title}</span>
+            {/* Long ties wrap instead of squeezing the title. */}
+            <span className="max-w-[55%] text-right font-display font-bold text-gold" style={{ fontSize: "1.15em" }}>
               {r.winners.length ? r.winners.map((w) => w.name).join(" & ") : "—"}
             </span>
           </motion.li>
