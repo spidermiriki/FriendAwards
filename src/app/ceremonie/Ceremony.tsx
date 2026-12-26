@@ -12,7 +12,6 @@ import { crash, drumroll, fanfare, firework, pauseSfx, punch, resumeSfx, whoosh 
 import Goat, { goatRanking, type GoatRanking } from "./Goat";
 import Interlude, { INTERLUDE_HITS } from "./Interlude";
 import Parade, { fireworkBurst, type ParadeStage } from "./Parade";
-import { RecordNotice, RecorderPanel, useRecorder } from "./Recorder";
 import { SCRIPT, awardAudio, nameAudio } from "./script";
 
 type Step =
@@ -25,9 +24,6 @@ type Step =
   | { kind: "reveal"; result: AwardResult; index: number }
   | { kind: "goat"; ranking: GoatRanking }
   | { kind: "finale" };
-
-/** How long the video keeps running on the final screen before it stops. */
-const FINALE_RECORD_MS = 20000;
 
 /** Runners-up listed under an award's winner (the rest are summed up in one line). */
 const SCOREBOARD_ROWS = 6;
@@ -118,19 +114,6 @@ export default function Ceremony({
   // Bumped on every step change so a skipped step's async work stops early.
   const epoch = useRef(0);
   const step = steps[index];
-  // Optional video of the show, downloaded at the end.
-  const rec = useRecorder();
-  const { start: startRec, stop: stopRec, pause: pauseRec, resume: resumeRec } = rec;
-  const recording = rec.state.kind === "recording";
-  // Read from the launch (a callback) without re-creating it on every change.
-  const recStateRef = useRef(rec.state.kind);
-  useEffect(() => {
-    recStateRef.current = rec.state.kind;
-  }, [rec.state.kind]);
-  // Space pressed in the lobby, waiting for the browser's "share this tab?" answer.
-  const launching = useRef(false);
-  // That question has been answered (filmed or not): the next Space starts the show.
-  const [askedToRecord, setAskedToRecord] = useState(false);
 
   const go = useCallback(
     (delta: number) => {
@@ -189,42 +172,25 @@ export default function Ceremony({
       presenter.current?.pause();
       pauseSfx();
       music.current?.pause();
-      pauseRec();
     } else {
       presenter.current?.unlock(); // no-op while a speech is paused
       presenter.current?.resume();
       resumeSfx();
       startMusic();
-      resumeRec();
     }
-  }, [startMusic, pauseRec, resumeRec]);
+  }, [startMusic]);
 
   // Space / click: lifts the curtain from the lobby (the gesture browsers need
   // before playing sound), then pauses and resumes.
   const primary = useCallback(() => {
     if (steps[index].kind === "lobby" && !pausedRef.current) {
-      if (launching.current) return;
       presenter.current?.unlock();
-      // Full screen for the show (only possible right in a key press): also hides
-      // the browser's own bars ("this tab is shared"…).
+      startMusic();
+      // Full screen for the show (only possible right in a key press).
       if (!document.fullscreenElement) void document.documentElement.requestFullscreen().catch(() => {});
-      const curtain = () => {
-        startMusic();
-        go(1);
-      };
-      if (askedToRecord) return curtain();
-      // First Space: the show is filmed, the browser asks to share this tab
-      // ("Annuler" = no video). Its question can leave full screen: then a second
-      // Space (shown in the lobby) brings it back and lifts the curtain.
-      launching.current = true;
-      void (async () => {
-        if (recStateRef.current === "idle") await startRec();
-        launching.current = false;
-        setAskedToRecord(true);
-        if (document.fullscreenElement) curtain();
-      })();
+      go(1);
     } else togglePause();
-  }, [steps, index, go, togglePause, startMusic, startRec, askedToRecord]);
+  }, [steps, index, go, togglePause, startMusic]);
 
   // Run each step, then move on by itself: speech, drumroll, reveal, next award…
   useEffect(() => {
@@ -421,22 +387,15 @@ export default function Ceremony({
           burst(true);
           const id = setInterval(() => (alive() ? !pausedRef.current && burst() : clearInterval(id)), 2500);
           setTimeout(() => clearInterval(id), 15000);
-          // The video ends on the celebration, then its download button shows up.
-          if (await wait(FINALE_RECORD_MS)) stopRec();
           break;
         }
       }
     })();
-  }, [step, index, go, voters.length, participants, stopRec]);
+  }, [step, index, go, voters.length, participants]);
 
-  // Remote control: Space pause / play, → skip, ← back, F fullscreen, R record.
+  // Remote control: Space pause / play, → skip, ← back, F fullscreen.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === "r" && !e.repeat) {
-        if (recording) stopRec();
-        else void startRec();
-        return;
-      }
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
         if (!e.repeat) primary();
@@ -451,7 +410,7 @@ export default function Ceremony({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, primary, recording, startRec, stopRec]);
+  }, [go, primary]);
 
   useEffect(
     () => () => {
@@ -514,7 +473,7 @@ export default function Ceremony({
             exit={{ opacity: 0, scale: 1.04 }}
             transition={{ duration: 0.5 }}
           >
-            {step.kind === "lobby" && <Lobby record={<RecordNotice state={rec.state} asked={askedToRecord} />} />}
+            {step.kind === "lobby" && <Lobby />}
             {step.kind === "interlude" && (
               <Interlude phase={interlude.at === index ? interlude.phase : 0} analyser={musicAnalyser} />
             )}
@@ -545,12 +504,10 @@ export default function Ceremony({
         )}
       </AnimatePresence>
 
-      <RecorderPanel state={rec.state} onDismiss={rec.dismiss} />
-
       {/* Nothing but the show on screen: the controls are listed in the lobby and on pause only. */}
-      {(step.kind === "lobby" || paused) && !recording && (
+      {(step.kind === "lobby" || paused) && (
         <p className="pointer-events-none absolute bottom-3 right-4 text-xs text-white/25">
-          Étape {index} · Espace : pause · → : passer · ← : retour · F : plein écran · R : enregistrer
+          Étape {index} · Espace : pause · → : passer · ← : retour · F : plein écran
         </p>
       )}
     </div>
@@ -559,7 +516,7 @@ export default function Ceremony({
 
 /* ---------- Scenes ---------- */
 
-function Lobby({ record }: { record: React.ReactNode }) {
+function Lobby() {
   return (
     <div className="space-y-6">
       <p className="text-sm uppercase tracking-[0.6em] text-gold/80">Nouvel An 2026</p>
@@ -572,7 +529,6 @@ function Lobby({ record }: { record: React.ReactNode }) {
       >
         Appuie sur Espace pour lancer la cérémonie, elle se déroulera toute seule
       </motion.p>
-      <div className="pt-2">{record}</div>
     </div>
   );
 }
