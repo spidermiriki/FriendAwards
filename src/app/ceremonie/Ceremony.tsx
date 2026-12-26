@@ -12,7 +12,7 @@ import { crash, drumroll, fanfare, firework, pauseSfx, punch, resumeSfx, whoosh 
 import Goat, { goatRanking, type GoatRanking } from "./Goat";
 import Interlude, { INTERLUDE_HITS } from "./Interlude";
 import Parade, { fireworkBurst, type ParadeStage } from "./Parade";
-import { RecordButton, RecorderPanel, useRecorder } from "./Recorder";
+import { RecordNotice, RecorderPanel, useRecorder } from "./Recorder";
 import { SCRIPT, awardAudio, nameAudio } from "./script";
 
 type Step =
@@ -122,6 +122,15 @@ export default function Ceremony({
   const rec = useRecorder();
   const { start: startRec, stop: stopRec, pause: pauseRec, resume: resumeRec } = rec;
   const recording = rec.state.kind === "recording";
+  // Read from the launch (a callback) without re-creating it on every change.
+  const recStateRef = useRef(rec.state.kind);
+  useEffect(() => {
+    recStateRef.current = rec.state.kind;
+  }, [rec.state.kind]);
+  // Space pressed in the lobby, waiting for the browser's "share this tab?" answer.
+  const launching = useRef(false);
+  // That question has been answered (filmed or not): the next Space starts the show.
+  const [askedToRecord, setAskedToRecord] = useState(false);
 
   const go = useCallback(
     (delta: number) => {
@@ -194,13 +203,28 @@ export default function Ceremony({
   // before playing sound), then pauses and resumes.
   const primary = useCallback(() => {
     if (steps[index].kind === "lobby" && !pausedRef.current) {
+      if (launching.current) return;
       presenter.current?.unlock();
-      startMusic();
-      // Full screen for the show: also hides the browser's own bars ("this tab is shared"…).
+      // Full screen for the show (only possible right in a key press): also hides
+      // the browser's own bars ("this tab is shared"…).
       if (!document.fullscreenElement) void document.documentElement.requestFullscreen().catch(() => {});
-      go(1);
+      const curtain = () => {
+        startMusic();
+        go(1);
+      };
+      if (askedToRecord) return curtain();
+      // First Space: the show is filmed, the browser asks to share this tab
+      // ("Annuler" = no video). Its question can leave full screen: then a second
+      // Space (shown in the lobby) brings it back and lifts the curtain.
+      launching.current = true;
+      void (async () => {
+        if (recStateRef.current === "idle") await startRec();
+        launching.current = false;
+        setAskedToRecord(true);
+        if (document.fullscreenElement) curtain();
+      })();
     } else togglePause();
-  }, [steps, index, go, togglePause, startMusic]);
+  }, [steps, index, go, togglePause, startMusic, startRec, askedToRecord]);
 
   // Run each step, then move on by itself: speech, drumroll, reveal, next award…
   useEffect(() => {
@@ -490,7 +514,7 @@ export default function Ceremony({
             exit={{ opacity: 0, scale: 1.04 }}
             transition={{ duration: 0.5 }}
           >
-            {step.kind === "lobby" && <Lobby record={<RecordButton state={rec.state} onStart={startRec} />} />}
+            {step.kind === "lobby" && <Lobby record={<RecordNotice state={rec.state} asked={askedToRecord} />} />}
             {step.kind === "interlude" && (
               <Interlude phase={interlude.at === index ? interlude.phase : 0} analyser={musicAnalyser} />
             )}
