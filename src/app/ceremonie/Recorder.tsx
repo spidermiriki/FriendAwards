@@ -99,27 +99,26 @@ export function useRecorder() {
 
 const stopClick = (e: React.MouseEvent) => e.stopPropagation();
 
-/** Lobby button to start recording (not shown once the show has started). */
-export function RecordButton({ state, onStart }: { state: RecorderState; onStart: () => void }) {
-  if (state.kind === "recording") {
+/**
+ * Lobby line about the video: the recording starts by itself with the show, once
+ * the browser's "share this tab?" question is accepted.
+ */
+export function RecordNotice({ state, asked }: { state: RecorderState; asked: boolean }) {
+  if (!asked) {
     return (
-      <p className="flex items-center justify-center gap-2 text-sm text-rose-300" onClick={stopClick}>
-        ✓ La cérémonie sera filmée{state.withSound ? "" : " (mais sans le son !)"} : la vidéo sera à télécharger à la
-        fin
+      <p className="text-sm text-white/45">
+        🎬 La cérémonie sera filmée : au lancement, clique sur « Partager » quand le navigateur le demande
       </p>
     );
   }
+  // The browser's question left full screen: one more Space to start.
   return (
-    <button
-      onClick={(e) => {
-        e.stopPropagation();
-        e.currentTarget.blur(); // so Space still lifts the curtain afterwards
-        onStart();
-      }}
-      className="glass rounded-full px-5 py-2.5 text-sm transition hover:border-rose-400/60 hover:text-rose-200"
-    >
-      🔴 Enregistrer la vidéo de la cérémonie
-    </button>
+    <p className="font-display text-xl text-gold">
+      {state.kind === "recording"
+        ? `✓ La cérémonie est filmée${state.withSound ? "" : " (mais sans le son !)"}.`
+        : "Pas de vidéo cette fois."}{" "}
+      Appuie sur Espace pour lever le rideau
+    </p>
   );
 }
 
