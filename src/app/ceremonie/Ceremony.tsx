@@ -26,6 +26,9 @@ type Step =
   | { kind: "goat"; ranking: GoatRanking }
   | { kind: "finale" };
 
+/** Runners-up listed under an award's winner (the rest are summed up in one line). */
+const SCOREBOARD_ROWS = 6;
+
 /** Optional recording said when the GOAT of the year comes up. */
 const GOAT_AUDIO = "/audio/goat.mp3";
 
@@ -85,6 +88,8 @@ export default function Ceremony({
   const [index, setIndex] = useState(() => Math.min(Math.max(0, startAt), steps.length - 1));
   // Index of the reveal step whose winner is shown (so a new step starts hidden).
   const [revealedAt, setRevealedAt] = useState(-1);
+  // Index of the reveal step showing the runners-up scoreboard.
+  const [scoresAt, setScoresAt] = useState(-1);
   // Resuming mid-show (?etape=N): start paused, the first Space gives the
   // gesture browsers need before playing sound.
   const [paused, setPaused] = useState(index > 0);
@@ -341,7 +346,13 @@ export default function Ceremony({
           }
           if (!(await wait(2500))) return; // applause
           ducked.current = false;
-          await next(3500);
+          // Then the scoreboard of those who did not win, if anyone else got votes.
+          const others = Math.min(SCOREBOARD_ROWS, step.result.nominees.length - step.result.winners.length);
+          if (others > 0) {
+            setScoresAt(index);
+            if (!(await wait(4500 + others * 350))) return;
+          }
+          await next(1500);
           break;
         case "goat": {
           // Ranking from 5th up to 2nd, drumroll, then the GOAT(s).
@@ -478,7 +489,9 @@ export default function Ceremony({
             )}
             {step.kind === "voters" && <Voters voters={voters} />}
             {step.kind === "award" && <AwardIntro result={step.result} index={step.index} total={results.length} />}
-            {step.kind === "reveal" && <Reveal result={step.result} revealed={revealedAt === index} />}
+            {step.kind === "reveal" && (
+              <Reveal result={step.result} revealed={revealedAt === index} scores={scoresAt === index} />
+            )}
             {step.kind === "goat" && <Goat ranking={step.ranking} phase={goat.at === index ? goat.phase : 0} />}
             {step.kind === "finale" && <Finale results={results} />}
           </motion.div>
@@ -617,13 +630,15 @@ function AwardIntro({ result, index, total }: { result: AwardResult; index: numb
   );
 }
 
-function Reveal({ result, revealed }: { result: AwardResult; revealed: boolean }) {
+function Reveal({ result, revealed, scores }: { result: AwardResult; revealed: boolean; scores: boolean }) {
   const tie = result.winners.length > 1;
   return (
     <div>
       <p className="font-display text-2xl text-white/70">{result.title}</p>
       <AnimatePresence mode="wait">
-        {!revealed ? (
+        {scores ? (
+          <Scoreboard key="scores" result={result} />
+        ) : !revealed ? (
           <motion.h2
             key="suspense"
             className="mt-10 font-display text-5xl font-black text-foil sm:text-7xl"
@@ -669,6 +684,76 @@ function Winner({ winner, delay, total }: { winner: Nominee; delay: number; tota
         {winner.votes} vote{winner.votes > 1 ? "s" : ""} sur {total}
       </span>
     </motion.li>
+  );
+}
+
+/** After the winner: a small reminder of who won, then everyone else's score. */
+function Scoreboard({ result }: { result: AwardResult }) {
+  const winnerIds = new Set(result.winners.map((w) => w.id));
+  // Competition ranks over everyone (ties share a rank), so runners-up start after the winners.
+  const ranked = result.nominees.map((n) => ({
+    ...n,
+    rank: result.nominees.filter((o) => o.votes > n.votes).length + 1,
+  }));
+  const others = ranked.filter((n) => !winnerIds.has(n.id));
+  const shown = others.slice(0, SCOREBOARD_ROWS);
+  const hidden = others.length - shown.length;
+  // "+ 4 autres avec 1 vote" when they all have the same score.
+  const rest = others.slice(SCOREBOARD_ROWS).map((n) => n.votes);
+  const hiddenVotes = rest.length && rest.every((v) => v === rest[0]) ? rest[0] : null;
+  const max = result.winners[0]?.votes || 1;
+  return (
+    <motion.div
+      className="mx-auto mt-6 max-w-2xl"
+      initial={{ opacity: 0, y: 30 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+    >
+      <p className="font-display text-3xl font-black text-foil sm:text-4xl">
+        🏆 {result.winners.map((w) => w.name).join(" & ")}
+        <span className="ml-3 align-middle text-lg font-normal text-white/60">
+          {max} vote{max > 1 ? "s" : ""}
+        </span>
+      </p>
+      <p className="mt-6 text-sm uppercase tracking-[0.4em] text-gold/70">Les autres prétendants</p>
+      <ul className="mt-4 space-y-2.5 text-left">
+        {shown.map((n, i) => (
+          <motion.li
+            key={n.id}
+            className="glass flex items-center gap-4 rounded-2xl px-4 py-2"
+            initial={{ opacity: 0, x: 60 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.3 + i * 0.3, type: "spring", stiffness: 140, damping: 16 }}
+          >
+            <span className="w-8 text-center font-display text-2xl font-black text-gold/80">{n.rank}</span>
+            <Avatar name={n.name} photoUrl={n.photo_url} size={44} />
+            <span className="w-40 truncate font-display text-2xl font-bold">{n.name}</span>
+            <div className="h-3 flex-1 overflow-hidden rounded-full bg-white/10">
+              <motion.div
+                className="h-full rounded-full bg-gold/70"
+                initial={{ width: 0 }}
+                animate={{ width: `${(n.votes / max) * 100}%` }}
+                transition={{ delay: 0.5 + i * 0.3, duration: 0.7, ease: "easeOut" }}
+              />
+            </div>
+            <span className="w-20 text-right text-white/70">
+              {n.votes} vote{n.votes > 1 ? "s" : ""}
+            </span>
+          </motion.li>
+        ))}
+      </ul>
+      {hidden > 0 && (
+        <motion.p
+          className="mt-3 text-sm text-white/50"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.3 + shown.length * 0.3 }}
+        >
+          + {hidden} autre{hidden > 1 ? "s" : ""}
+          {hiddenVotes !== null && ` avec ${hiddenVotes} vote${hiddenVotes > 1 ? "s" : ""}`}
+        </motion.p>
+      )}
+    </motion.div>
   );
 }
 
